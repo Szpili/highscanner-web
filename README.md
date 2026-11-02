@@ -28,6 +28,6 @@ npm run start
 
 ## Related
 
-- Telegram bot: [@weed_offers_bot](https://t.me/weed_offers_bot)
+- Telegram bot: [@highscannerbot](https://t.me/highscannerbot)
 - Discord: discord.gg/qBDz9z2VDX
 - Main project: `/home/trebusz/weed-bot` (scrapers + bot backend, private)
