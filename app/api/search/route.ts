@@ -1,0 +1,150 @@
+import { NextResponse } from "next/server";
+
+const API_ROOT = "https://api.highscanner.pl/api/prices";
+const API_ORIGIN = "https://api.highscanner.pl";
+
+type SearchRequest =
+  | { action: "bootstrap" }
+  | { action: "results"; strain?: string; product?: string; city?: string; fresh?: boolean }
+  | { action: "catalog"; q?: string; city?: string }
+  | { action: "request_refresh"; strain: string; city: string };
+
+async function fetchApi(path: string, fresh = false) {
+  const response = await fetch(`${API_ROOT}${path}`, {
+    headers: { accept: "application/json" },
+    ...(fresh ? { cache: "no-store" as const } : { next: { revalidate: 60 } }),
+    signal: AbortSignal.timeout(6500),
+  });
+
+  if (!response.ok) throw new Error("upstream unavailable");
+  return response.json() as Promise<unknown>;
+}
+
+function json(body: unknown, status = 200) {
+  return NextResponse.json(body, {
+    status,
+    headers: { "Cache-Control": "private, no-store, max-age=0" },
+  });
+}
+
+export async function POST(request: Request) {
+  let body: SearchRequest | null = null;
+  try {
+    body = (await request.json()) as SearchRequest;
+  } catch {
+    return json({ error: "Nieprawidłowe żądanie." }, 400);
+  }
+
+  if (!body || typeof body !== "object" || !("action" in body)) {
+    return json({ error: "Nieprawidłowe żądanie." }, 400);
+  }
+
+  if (body.action === "bootstrap") {
+    const [strainsResult, freshnessResult] = await Promise.allSettled([
+      fetchApi("/strains"),
+      fetchApi("/freshness"),
+    ]);
+
+    if (strainsResult.status !== "fulfilled" || !Array.isArray(strainsResult.value)) {
+      return json({ error: "Nie udało się pobrać katalogu odmian." }, 502);
+    }
+
+    return json({
+      strains: strainsResult.value,
+      freshness: freshnessResult.status === "fulfilled" ? freshnessResult.value : null,
+    });
+  }
+
+  if (body.action === "catalog") {
+    // Marka + odmiana w jednym polu („four 20 pharma mac-1") albo samo miasto = cały katalog miasta.
+    const q = typeof body.q === "string" ? body.q.trim() : "";
+    const city = typeof body.city === "string" ? body.city.trim() : "";
+    if (q.length > 100 || city.length > 100) return json({ error: "Za długie zapytanie." }, 400);
+    if (!q && !city) return json({ error: "Wpisz odmianę, markę albo miasto." }, 400);
+    const params = new URLSearchParams({ q, city, limit: "150" });
+    try {
+      const items = await fetchApi(`/catalog?${params.toString()}`);
+      if (!Array.isArray(items)) throw new Error("invalid response");
+      return json({ items });
+    } catch {
+      return json({ error: "Chwilowo nie można połączyć się z bazą ofert." }, 502);
+    }
+  }
+
+  if (body.action === "results" && typeof body.product === "string") {
+    const product = body.product.trim();
+    if (product.length < 2 || product.length > 160) return json({ error: "Wybierz produkt z listy." }, 400);
+    const city = typeof body.city === "string" ? body.city.trim() : "";
+    if (city.length > 100) return json({ error: "Sprawdź nazwę miasta." }, 400);
+    const params = new URLSearchParams({ product, limit: "50" });
+    if (city) params.set("city", city);
+    try {
+      const results = await fetchApi(`?${params.toString()}`, body.fresh === true);
+      if (!Array.isArray(results)) throw new Error("invalid response");
+      // /api/prices ma „price"; UI oczekuje kształtu z /by_strain („price_per_g", „product").
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      return json({ results: results.map(({ product_url, profile_url, price, ...rest }) => ({ ...rest, price_per_g: price ?? null, product })) });
+    } catch {
+      return json({ error: "Chwilowo nie można połączyć się z bazą ofert." }, 502);
+    }
+  }
+
+  if (body.action === "results") {
+    if (typeof body.strain !== "string" || body.strain.trim().length < 2 || body.strain.trim().length > 100) {
+      return json({ error: "Wybierz odmianę z listy." }, 400);
+    }
+
+    const city = typeof body.city === "string" ? body.city.trim() : "";
+    if (city.length > 100) return json({ error: "Sprawdź nazwę miasta." }, 400);
+
+    const params = new URLSearchParams({ strain: body.strain.trim(), limit: "50" });
+    if (city) params.set("city", city);
+
+    try {
+      const results = await fetchApi(`/by_strain?${params.toString()}`, body.fresh === true);
+      if (!Array.isArray(results)) throw new Error("invalid response");
+      // Linki do źródła danych nie wychodzą do przeglądarki (UI ich nie używa).
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      return json({ results: results.map(({ product_url, profile_url, ...rest }) => rest) });
+    } catch {
+      return json({ error: "Chwilowo nie można połączyć się z bazą ofert." }, 502);
+    }
+  }
+
+  if (body.action === "request_refresh") {
+    if (typeof body.strain !== "string" || body.strain.trim().length < 2 || body.strain.trim().length > 100) {
+      return json({ error: "Wybierz odmianę z listy." }, 400);
+    }
+    if (typeof body.city !== "string" || body.city.trim().length < 2 || body.city.trim().length > 80) {
+      return json({ status: "city_required" });
+    }
+
+    // The credential stays on the server. The phone fleet consumes the normal
+    // /api/tasks/next queue; a web search only asks the backend to seed a job.
+    const key = process.env.HIGHSCANNER_WEB_REFRESH_KEY;
+    if (!key) return json({ status: "not_configured" });
+
+    try {
+      const response = await fetch(`${API_ORIGIN}/api/demand/refresh`, {
+        method: "POST",
+        headers: {
+          accept: "application/json",
+          "content-type": "application/json",
+          "x-web-refresh-key": key,
+        },
+        body: JSON.stringify({ strain: body.strain.trim(), city: body.city.trim() }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(5000),
+      });
+      const result = (await response.json().catch(() => null)) as Record<string, unknown> | null;
+      if (!response.ok || !result || typeof result.status !== "string") {
+        return json({ status: "unavailable" });
+      }
+      return json({ status: result.status });
+    } catch {
+      return json({ status: "unavailable" });
+    }
+  }
+
+  return json({ error: "Nieobsługiwane żądanie." }, 400);
+}

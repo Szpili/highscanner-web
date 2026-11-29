@@ -36,6 +36,9 @@ export default async function Home() {
             HighScanner<span className="text-emerald-600">.pl</span>
           </Link>
           <nav className="flex gap-4 sm:gap-6 text-xs sm:text-sm">
+            <Link href="/szukaj" className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
+              Szukaj cen
+            </Link>
             <Link href="/aplikacja" className="hover:underline">
               Aplikacja
             </Link>
@@ -56,29 +59,33 @@ export default async function Home() {
       <section className="border-b border-zinc-200 dark:border-zinc-800">
         <div className="mx-auto max-w-5xl px-4 sm:px-6 py-10 sm:py-28">
           <span className="inline-flex items-center rounded-full bg-emerald-100 dark:bg-emerald-900/40 px-3 py-1 text-xs font-medium text-emerald-800 dark:text-emerald-200">
-            Ceny od pacjentów · aktualne
+            Obserwowane ceny · do potwierdzenia
           </span>
           <h1 className="mt-5 text-3xl sm:text-6xl font-semibold tracking-tight leading-[1.1]">
-            Najtańsza apteka{" "}
-            <span className="text-emerald-600">z medyczną marihuaną</span>{" "}
-            w Twoim mieście.
+            Porównaj obserwowane ceny{" "}
+            <span className="text-emerald-600">w swoim mieście.</span>
           </h1>
           <p className="mt-5 max-w-2xl text-base sm:text-lg text-zinc-600 dark:text-zinc-400 leading-relaxed">
-            Realne ceny z paragonów wrzucanych przez pacjentów i z
-            publicznie dostępnych źródeł. Wpisz odmianę i miasto — dostań
-            listę aptek gdzie jest taniej. Apka na Androida, bot na
-            Telegramie, społeczność na Discordzie.
+            Wybierz odmianę i miasto, a zobaczysz zapisane ceny z aptek.
+            To obserwacje z bazy, nie potwierdzenie dostępności w tej chwili.
+            Przed podróżą skontaktuj się z apteką.
           </p>
           <div className="mt-7 sm:mt-10 flex flex-col sm:flex-row gap-2 sm:gap-3">
             <Link
-              href="/aplikacja"
+              href="/szukaj"
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white px-6 py-3.5 sm:py-3 text-base font-medium transition-colors shadow-sm shadow-emerald-600/20"
             >
-              Pobierz apkę na Androida
+              Sprawdź ceny
               <span aria-hidden>→</span>
             </Link>
+            <Link
+              href="/aplikacja"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-900 active:bg-zinc-200 dark:active:bg-zinc-800 px-6 py-3.5 sm:py-3 text-base font-medium transition-colors"
+            >
+              Pobierz apkę na Androida
+            </Link>
             <a
-              href="https://t.me/highscannerbot"
+              href="https://t.me/high_scanner_bot"
               target="_blank"
               rel="noopener noreferrer"
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-900 active:bg-zinc-200 dark:active:bg-zinc-800 px-6 py-3.5 sm:py-3 text-base font-medium transition-colors"
@@ -108,8 +115,8 @@ export default async function Home() {
             {[
               { value: pl(s.apteki_30d), label: "aptek z cenami (30 dni)" },
               { value: pl(s.miasta), label: "miast" },
-              { value: pl(s.odmiany), label: "odmian dostępnych teraz" },
-              { value: s.najnizsza_zl_g ? `${zl(s.najnizsza_zl_g)} zł` : "—", label: "najniższa cena za gram w Polsce" },
+              { value: pl(s.odmiany), label: "odmian w obserwacjach" },
+              { value: s.najnizsza_zl_g ? `${zl(s.najnizsza_zl_g)} zł` : "—", label: "najniższa obserwowana cena /g" },
             ].map((t) => (
               <div key={t.label}>
                 <div className="text-2xl sm:text-4xl font-semibold tracking-tight">
@@ -123,7 +130,7 @@ export default async function Home() {
           </div>
           {upd && (
             <p className="mt-6 text-xs text-zinc-500 dark:text-zinc-500">
-              Dane na żywo · ostatnia aktualizacja cen: {upd}
+              Ostatni zapis w całej bazie cen: {upd}
             </p>
           )}
         </div>
@@ -147,8 +154,8 @@ export default async function Home() {
               },
               {
                 step: "2",
-                title: "Sprawdzasz najtaniej",
-                body: "Wpisujesz odmianę i miasto — apka albo bot pokazuje apteki z najniższymi cenami na podstawie ostatnich obserwacji z naszej bazy oraz publicznie dostępnych źródeł.",
+                title: "Porównujesz ceny",
+                body: "Wpisujesz odmianę i miasto — wyszukiwarka pokazuje zapisane obserwacje cen. Przed wizytą potwierdzasz cenę i dostępność w aptece.",
               },
               {
                 step: "3",
@@ -273,7 +280,7 @@ export default async function Home() {
                 Aplikacja
               </Link>
               <a
-                href="https://t.me/highscannerbot"
+                href="https://t.me/high_scanner_bot"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="hover:underline"
@@ -324,14 +331,14 @@ export default async function Home() {
       >
         <div className="mx-auto max-w-5xl px-3 py-2.5 flex gap-2">
           <Link
-            href="/aplikacja"
+            href="/szukaj"
             className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 active:bg-emerald-800 text-white px-3 py-3 text-sm font-medium shadow-sm shadow-emerald-600/20"
           >
-            Pobierz apkę
+            Szukaj cen
             <span aria-hidden>→</span>
           </Link>
           <a
-            href="https://t.me/highscannerbot"
+            href="https://t.me/high_scanner_bot"
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center justify-center rounded-lg border border-zinc-300 dark:border-zinc-700 active:bg-zinc-200 dark:active:bg-zinc-800 px-4 py-3 text-sm font-medium"
