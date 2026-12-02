@@ -364,7 +364,7 @@ export default function SearchExperience() {
 
         <p className="mt-5 flex gap-2 border-t border-zinc-100 pt-4 text-xs leading-relaxed text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
           <span className="mt-0.5 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden="true">ⓘ</span>
-          Wybrana odmiana i miasto trafiają do serwera, aby pobrać oferty. Przy wyszukiwaniu z miastem możemy też dodać zadanie odświeżenia do kolejki telefonu z aplikacją scrapującą; czas oczekiwania zależy od dostępności telefonu. Wyszukiwarka nie używa GPS ani kont użytkowników.
+          Wybrana odmiana i miasto trafiają do serwera, aby pobrać oferty. Przy wyszukiwaniu z miastem możemy też zlecić odświeżenie cen — może to chwilę potrwać. Wyszukiwarka nie używa GPS ani kont użytkowników.
         </p>
       </section>
 
@@ -438,14 +438,14 @@ export default function SearchExperience() {
                 {refreshStatus && (
                   <p role="status" className="mt-2 max-w-xl text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
                     {refreshStatus === "requesting" && "Proszę o odświeżenie w tle; dotychczasowe wyniki są już widoczne."}
-                    {refreshStatus === "queued" && "Odświeżenie trafiło do kolejki telefonów scrapujących. Wyniki mogą pojawić się z opóźnieniem."}
+                    {refreshStatus === "queued" && "Zlecono odświeżenie cen. Wyniki mogą pojawić się z opóźnieniem."}
                     {refreshStatus === "already_queued" && "Takie sprawdzenie jest już w kolejce."}
                     {refreshStatus === "queue_busy" && "Kolejka odświeżeń jest teraz pełna. Pokazuję zapisane obserwacje; spróbuj później."}
                     {refreshStatus === "fresh" && "Te dane były niedawno sprawdzane; nie dodaję kolejnego zadania."}
                     {refreshStatus === "recently_checked" && "Telefon sprawdzał ten produkt niedawno; nie dokładam kolejnego zadania."}
                     {refreshStatus === "no_match" && "Nie udało się dopasować produktu do zadania odświeżenia."}
                     {refreshStatus === "unsupported_city" && "Odświeżanie nie obsługuje jeszcze tego miasta. Wyniki z zapisanej bazy nadal są dostępne."}
-                    {refreshStatus === "city_required" && "Wpisz miasto, aby poprosić o sprawdzenie przez aktywny telefon scrapujący."}
+                    {refreshStatus === "city_required" && "Wpisz miasto, aby poprosić o odświeżenie cen."}
                     {refreshStatus === "not_configured" && "Odświeżanie na żądanie nie jest jeszcze skonfigurowane na tym środowisku."}
                     {refreshStatus === "unavailable" && "Nie udało się dodać zadania. Pokazuję zapisane obserwacje."}
                   </p>
