@@ -20,6 +20,16 @@ async function fetchApi(path: string, fresh = false) {
   return response.json() as Promise<unknown>;
 }
 
+async function budcareUrl(name: string): Promise<string | null> {
+  // Link do opisu odmiany na BudCare (umowa ad-for-ad, UTM dokleja backend). Błąd = brak linku, nigdy nie psuje wyników.
+  try {
+    const data = (await fetchApi(`/budcare?${new URLSearchParams({ name }).toString()}`)) as { url?: unknown };
+    return typeof data?.url === "string" && data.url.startsWith("https://budcare.pl/") ? data.url : null;
+  } catch {
+    return null;
+  }
+}
+
 function json(body: unknown, status = 200) {
   return NextResponse.json(body, {
     status,
@@ -79,11 +89,11 @@ export async function POST(request: Request) {
     const params = new URLSearchParams({ product, limit: "50" });
     if (city) params.set("city", city);
     try {
-      const results = await fetchApi(`?${params.toString()}`, body.fresh === true);
+      const [results, budcare_url] = await Promise.all([fetchApi(`?${params.toString()}`, body.fresh === true), budcareUrl(typeof body.strain === "string" && body.strain.trim().length >= 2 && body.strain.trim().length <= 100 ? body.strain.trim() : product)]);
       if (!Array.isArray(results)) throw new Error("invalid response");
       // /api/prices ma „price"; UI oczekuje kształtu z /by_strain („price_per_g", „product").
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      return json({ results: results.map(({ product_url, profile_url, price, ...rest }) => ({ ...rest, price_per_g: price ?? null, product })) });
+      return json({ budcare_url, results: results.map(({ product_url, profile_url, price, ...rest }) => ({ ...rest, price_per_g: price ?? null, product })) });
     } catch {
       return json({ error: "Chwilowo nie można połączyć się z bazą ofert." }, 502);
     }
@@ -101,11 +111,11 @@ export async function POST(request: Request) {
     if (city) params.set("city", city);
 
     try {
-      const results = await fetchApi(`/by_strain?${params.toString()}`, body.fresh === true);
+      const [results, budcare_url] = await Promise.all([fetchApi(`/by_strain?${params.toString()}`, body.fresh === true), budcareUrl(body.strain.trim())]);
       if (!Array.isArray(results)) throw new Error("invalid response");
       // Linki do źródła danych nie wychodzą do przeglądarki (UI ich nie używa).
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      return json({ results: results.map(({ product_url, profile_url, ...rest }) => rest) });
+      return json({ budcare_url, results: results.map(({ product_url, profile_url, ...rest }) => rest) });
     } catch {
       return json({ error: "Chwilowo nie można połączyć się z bazą ofert." }, 502);
     }

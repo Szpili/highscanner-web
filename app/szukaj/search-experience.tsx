@@ -82,6 +82,7 @@ export default function SearchExperience() {
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const [activeSuggestion, setActiveSuggestion] = useState(-1);
   const [offers, setOffers] = useState<Offer[] | null>(null);
+  const [budcareLink, setBudcareLink] = useState<string | null>(null);
   const [searchedFor, setSearchedFor] = useState<{ strain: string; city: string; product?: string } | null>(null);
   // Katalog: wynik „marka + odmiana" albo samego miasta (pary odmiana × produkt) — klik = oferty produktu.
   const [catalogItems, setCatalogItems] = useState<CatalogItem[] | null>(null);
@@ -161,10 +162,12 @@ export default function SearchExperience() {
     setSearchError("");
     setRefreshStatus("");
     setOffers(null);
+    setBudcareLink(null);
     setSearchedFor({ strain: item.strain ? `${item.strain} · ${item.product}` : item.product, city: searchCity, product: item.product });
     try {
-      const data = await postSearch<{ results: Offer[] }>({ action: "results", product: item.product, city: searchCity });
+      const data = await postSearch<{ results: Offer[]; budcare_url?: string | null }>({ action: "results", product: item.product, ...(item.strain ? { strain: item.strain } : {}), city: searchCity });
       setOffers(data.results);
+      setBudcareLink(data.budcare_url ?? null);
     } catch (error) {
       setSearchError(error instanceof Error ? error.message : "Chwilowo nie można pobrać ofert.");
     } finally {
@@ -210,10 +213,12 @@ export default function SearchExperience() {
     setSearchError("");
     setRefreshStatus("");
     setOffers(null);
+    setBudcareLink(null);
     setSearchedFor({ strain, city: searchCity });
     try {
-      const data = await postSearch<{ results: Offer[] }>({ action: "results", strain, city: searchCity });
+      const data = await postSearch<{ results: Offer[]; budcare_url?: string | null }>({ action: "results", strain, city: searchCity });
       setOffers(data.results);
+      setBudcareLink(data.budcare_url ?? null);
       if (searchCity) {
         setRefreshStatus("requesting");
         void postSearch<{ status: string }>({ action: "request_refresh", strain, city: searchCity })
@@ -233,13 +238,14 @@ export default function SearchExperience() {
     if (!searchedFor || refreshingResults) return;
     setRefreshingResults(true);
     try {
-      const data = await postSearch<{ results: Offer[] }>({
+      const data = await postSearch<{ results: Offer[]; budcare_url?: string | null }>({
         action: "results",
         ...(searchedFor.product ? { product: searchedFor.product } : { strain: searchedFor.strain }),
         city: searchedFor.city,
         fresh: true,
       });
       setOffers(data.results);
+      setBudcareLink((prev) => data.budcare_url ?? prev);
     } catch (error) {
       setSearchError(error instanceof Error ? error.message : "Nie udało się odświeżyć wyników.");
     } finally {
@@ -434,6 +440,11 @@ export default function SearchExperience() {
                 <p className="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-500">Wyniki dla</p>
                 <h2 className="mt-1 text-xl font-semibold tracking-tight">{searchedFor.strain}</h2>
                 <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{searchedFor.city || "Cała Polska"}</p>
+                {budcareLink && (
+                  <a href={budcareLink} target="_blank" rel="noopener sponsored" className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-emerald-700 underline underline-offset-2 hover:text-emerald-800 dark:text-emerald-400">
+                    Opis odmiany na BudCare ↗
+                  </a>
+                )}
                 <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">Ceny rosnąco · do 50 obserwacji</p>
                 {refreshStatus && (
                   <p role="status" className="mt-2 max-w-xl text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
