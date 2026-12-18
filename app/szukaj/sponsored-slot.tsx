@@ -98,6 +98,7 @@ function AdCard({ ad }: { ad: SponsoredAd }) {
                 : "Reklama jest pokazywana w całej Polsce."}{" "}
               Nie zależy od wyszukiwanej odmiany ani od Twojej historii. Nie mamy kont ani cookies.
             </p>
+            <p className="mt-1.5">Opłata za reklamę nie zmienia kolejności ani cen ofert aptek.</p>
             <p className="mt-1.5">
               Nie przyjmujemy reklam aptek ani producentów leków.{" "}
               <a href={MEDIA_KIT_URL} target="_blank" rel="noopener" className="underline underline-offset-2">Zasady reklam</a>

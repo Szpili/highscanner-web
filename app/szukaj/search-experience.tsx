@@ -3,9 +3,9 @@
 import { FormEvent, Fragment, KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import SponsoredSlot from "./sponsored-slot";
 
-// Slot „Materiał sponsorowany” wchodzi po 3. wyniku (albo po ostatnim, gdy wyników jest mniej).
-const AD_AFTER = 3;
-const adIndex = (length: number) => Math.min(AD_AFTER, length) - 1;
+// Slot „Materiał sponsorowany”: po 3. wyniku, gdy wyników jest co najmniej 6; przy krótszej liście
+// dopiero pod wszystkimi wynikami, żeby reklama nie rozbijała kilku ofert.
+const adIndex = (length: number) => (length >= 6 ? 2 : length - 1);
 
 // ponytail: brak endpointu na zgłoszenia od użytkowników — formularz tylko udawał zapis. Włącz po podpięciu backendu.
 const REPORTS_ENABLED = false;
