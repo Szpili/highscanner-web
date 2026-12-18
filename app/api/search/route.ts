@@ -7,7 +7,56 @@ type SearchRequest =
   | { action: "bootstrap" }
   | { action: "results"; strain?: string; product?: string; city?: string; fresh?: boolean }
   | { action: "catalog"; q?: string; city?: string }
-  | { action: "request_refresh"; strain: string; city: string };
+  | { action: "request_refresh"; strain: string; city: string }
+  | { action: "ad"; city?: string };
+
+type SponsoredAd = {
+  advertiser: string;
+  category: string;
+  title: string;
+  body: string;
+  label: string;
+  targeting: "miasto" | "polska";
+  click_url: string;
+};
+
+const AD_CLICK_PREFIX = `${API_ORIGIN}/r/`;
+
+function text(value: unknown, max: number) {
+  return typeof value === "string" ? value.trim().slice(0, max) : "";
+}
+
+async function sponsoredAd(city: string): Promise<SponsoredAd | null> {
+  // Jedna kampania z serwera reklam (kanał „web”). Backend zapisuje wyświetlenie, więc bez cache.
+  // Pytamy z serwera Vercela: przeglądarka nie łączy się z api.highscanner.pl (CORS zamknięty).
+  // Błąd albo brak kampanii = null, nigdy nie psuje wyników.
+  try {
+    const params = new URLSearchParams({ surface: "web" });
+    if (city) params.set("city", city);
+    const response = await fetch(`${API_ORIGIN}/api/ads/slot?${params.toString()}`, {
+      headers: { accept: "application/json" },
+      cache: "no-store",
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!response.ok) return null;
+    const ad = ((await response.json()) as { ad?: Record<string, unknown> | null })?.ad;
+    if (!ad || typeof ad.click_url !== "string" || !ad.click_url.startsWith(AD_CLICK_PREFIX)) return null;
+    const title = text(ad.title, 80);
+    const advertiser = text(ad.advertiser, 80);
+    if (!title || !advertiser) return null;
+    return {
+      advertiser,
+      category: text(ad.category, 20),
+      title,
+      body: text(ad.body, 160),
+      label: text(ad.label, 40) || "Materiał sponsorowany",
+      targeting: ad.targeting === "miasto" ? "miasto" : "polska",
+      click_url: ad.click_url,
+    };
+  } catch {
+    return null;
+  }
+}
 
 async function fetchApi(path: string, fresh = false) {
   const response = await fetch(`${API_ROOT}${path}`, {
@@ -119,6 +168,12 @@ export async function POST(request: Request) {
     } catch {
       return json({ error: "Chwilowo nie można połączyć się z bazą ofert." }, 502);
     }
+  }
+
+  if (body.action === "ad") {
+    const city = typeof body.city === "string" ? body.city.trim() : "";
+    if (city.length > 100) return json({ ad: null });
+    return json({ ad: await sponsoredAd(city) });
   }
 
   if (body.action === "request_refresh") {

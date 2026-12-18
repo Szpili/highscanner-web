@@ -1,6 +1,11 @@
 "use client";
 
-import { FormEvent, KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import { FormEvent, Fragment, KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import SponsoredSlot from "./sponsored-slot";
+
+// Slot „Materiał sponsorowany” wchodzi po 3. wyniku (albo po ostatnim, gdy wyników jest mniej).
+const AD_AFTER = 3;
+const adIndex = (length: number) => Math.min(AD_AFTER, length) - 1;
 
 // ponytail: brak endpointu na zgłoszenia od użytkowników — formularz tylko udawał zapis. Włącz po podpięciu backendu.
 const REPORTS_ENABLED = false;
@@ -404,8 +409,9 @@ export default function SearchExperience() {
               </div>
             ) : (
               <ul className="space-y-2">
-                {catalogItems.map((item) => (
-                  <li key={`${item.strain}|${item.product}`}>
+                {catalogItems.map((item, index) => (
+                  <Fragment key={`${item.strain}|${item.product}`}>
+                  <li>
                     <button type="button" onClick={() => openProduct(item, catalogFor.city)} className="flex w-full items-center justify-between gap-4 rounded-2xl border border-zinc-200 bg-white p-4 text-left transition hover:border-emerald-500 dark:border-zinc-800 dark:bg-zinc-900">
                       <span className="min-w-0">
                         {item.strain && <span className="block text-base font-semibold">{item.strain}</span>}
@@ -418,6 +424,8 @@ export default function SearchExperience() {
                       </span>
                     </button>
                   </li>
+                  {index === adIndex(catalogItems.length) && <li><SponsoredSlot key={`c|${catalogFor.q}|${catalogFor.city}`} city={catalogFor.city} /></li>}
+                  </Fragment>
                 ))}
               </ul>
             )}
@@ -488,7 +496,8 @@ export default function SearchExperience() {
             ) : (
               <ul className="space-y-3">
                 {displayedOffers?.map((offer, index) => (
-                  <li key={`${offer.pharmacy}-${offer.product ?? "product"}-${index}`}>
+                  <Fragment key={`${offer.pharmacy}-${offer.product ?? "product"}-${index}`}>
+                  <li>
                     <article className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">
                       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
                         <div className="min-w-0 flex-1">
@@ -517,6 +526,8 @@ export default function SearchExperience() {
                       </div>}
                     </article>
                   </li>
+                  {index === adIndex(displayedOffers.length) && <li><SponsoredSlot key={`o|${searchedFor.strain}|${searchedFor.city}`} city={searchedFor.city} /></li>}
+                  </Fragment>
                 ))}
               </ul>
             )}
