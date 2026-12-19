@@ -49,7 +49,7 @@ const POPULAR_CITIES = [
   "Gliwice", "Olsztyn", "Rzeszów", "Opole", "Koszalin", "Tarnów", "Płock", "Elbląg",
 ];
 
-async function postSearch<T>(body: Record<string, string | boolean>): Promise<T> {
+async function postSearch<T>(body: Record<string, string | boolean | string[]>): Promise<T> {
   const response = await fetch("/api/search", {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
@@ -104,6 +104,9 @@ export default function SearchExperience() {
   const [view, setView] = useState<"list" | "map">("list");
   const [visibleOnMap, setVisibleOnMap] = useState<MapOffer[] | null>(null);
   const onVisibleChange = useCallback((visible: MapOffer[] | null) => setVisibleOnMap(visible), []);
+  // Mapa dla listy produktów (wyszukiwanie marki albo samego miasta).
+  const catalogMapRequested = useRef("");
+  const [catalogMap, setCatalogMap] = useState<{ key: string; offers: Offer[] | null; products: number; error: string } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -277,8 +280,37 @@ export default function SearchExperience() {
     if (bPrice === null) return -1;
     return aPrice - bPrice;
   }) ?? null, [offers]);
+  const catalogKey = catalogItems && catalogFor ? `${catalogFor.q}|${catalogFor.city}|${catalogItems.length}` : "";
+  useEffect(() => {
+    if (view !== "map" || !catalogItems?.length || !catalogFor || offers !== null) return;
+    if (catalogMap?.key === catalogKey || catalogMapRequested.current === catalogKey) return;
+    const key = catalogKey;
+    catalogMapRequested.current = key;
+    postSearch<{ results: Offer[]; products: number }>({ action: "catalog_map", products: catalogItems.map((item) => item.product), city: catalogFor.city })
+      .then((data) => { if (catalogMapRequested.current === key) setCatalogMap({ key, offers: data.results, products: data.products, error: "" }); })
+      .catch((error: unknown) => {
+        if (catalogMapRequested.current !== key) return;
+        catalogMapRequested.current = ""; // pozwól spróbować ponownie po przełączeniu widoku
+        setCatalogMap({ key, offers: null, products: 0, error: error instanceof Error ? error.message : "Nie udało się pobrać mapy." });
+      });
+  }, [view, catalogKey, catalogItems, catalogFor, offers, catalogMap?.key]);
+  const currentCatalogMap = catalogMap?.key === catalogKey ? catalogMap : null;
+  const catalogMapOffers = useMemo(() => catalogMap?.offers?.slice().sort((a, b) => (a.price_per_g ?? 1e9) - (b.price_per_g ?? 1e9)) ?? null, [catalogMap?.offers]);
+  const shownCatalogMapOffers = currentCatalogMap ? catalogMapOffers : null;
+  const catalogVisible = view === "map" && visibleOnMap && shownCatalogMapOffers ? shownCatalogMapOffers.filter((offer) => visibleOnMap.includes(offer)) : null;
+
   const visibleSet = view === "map" && visibleOnMap ? new Set<MapOffer>(visibleOnMap) : null;
   const listedOffers = visibleSet ? displayedOffers?.filter((offer) => visibleSet.has(offer)) ?? null : displayedOffers;
+
+  const viewToggle = (
+    <div className="mb-4 inline-flex rounded-xl border border-zinc-300 p-1 dark:border-zinc-700" role="group" aria-label="Widok wyników">
+      {(["list", "map"] as const).map((mode) => (
+        <button key={mode} type="button" aria-pressed={view === mode} onClick={() => setView(mode)} className={`rounded-lg px-4 py-1.5 text-sm font-medium transition ${view === mode ? "bg-emerald-700 text-white" : "text-zinc-600 hover:text-emerald-800 dark:text-zinc-300 dark:hover:text-emerald-300"}`}>
+          {mode === "list" ? "Lista" : "Mapa"}
+        </button>
+      ))}
+    </div>
+  );
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
@@ -413,6 +445,45 @@ export default function SearchExperience() {
                 <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">Spróbuj krótszej frazy (np. sama marka albo sama odmiana) albo usuń miasto.</p>
               </div>
             ) : (
+              <>
+              {viewToggle}
+              {view === "map" ? (
+                <div>
+                  {currentCatalogMap?.error ? (
+                    <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2.5 text-sm text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">{currentCatalogMap.error}</p>
+                  ) : !shownCatalogMapOffers ? (
+                    <div className="h-[420px] animate-pulse rounded-2xl border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900" aria-label="Ładuję mapę" />
+                  ) : (
+                    <>
+                      <OffersMap offers={shownCatalogMapOffers} onVisibleChange={onVisibleChange} />
+                      <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
+                        Pinezka = najtańszy z {currentCatalogMap?.products ?? 0} {new Set(catalogItems.map((c) => c.product)).size > (currentCatalogMap?.products ?? 0) ? "najtańszych produktów z listy" : "produktów z listy"} w tej aptece. Kliknij aptekę na liście niżej, żeby zobaczyć wszystkie jej oferty dla tego produktu.
+                      </p>
+                      {catalogVisible && <p className="mt-3 text-sm font-medium">W widocznym obszarze: {catalogVisible.length} {catalogVisible.length === 1 ? "apteka" : [2, 3, 4].includes(catalogVisible.length % 10) && ![12, 13, 14].includes(catalogVisible.length % 100) ? "apteki" : "aptek"}</p>}
+                      <ul className="mt-3 space-y-2">
+                        {catalogVisible?.map((offer, index) => {
+                          const item = catalogItems.find((c) => c.product === offer.product);
+                          return (
+                            <li key={`${offer.pharmacy}-${offer.address}-${index}`}>
+                              <div className="flex items-center justify-between gap-4 rounded-2xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+                                <button type="button" onClick={() => item && openProduct(item, catalogFor.city)} className="min-w-0 text-left">
+                                  <span className="block text-base font-semibold">{offer.pharmacy || "Apteka"}</span>
+                                  {offer.address && <span className="block text-sm text-zinc-600 dark:text-zinc-400">{offer.address}</span>}
+                                  <span className="mt-1 block text-xs text-zinc-500">{offer.product}{offer.availability ? ` · ${offer.availability}` : ""}</span>
+                                </button>
+                                <span className="flex shrink-0 flex-col items-end gap-2">
+                                  <span className="text-lg font-semibold text-emerald-800 dark:text-emerald-300">{typeof offer.price_per_g === "number" ? `${price(offer.price_per_g)} zł` : "—"}</span>
+                                  {offer.phone && <a href={`tel:${offer.phone.replace(/[^\d+]/g, "")}`} className="rounded-lg border border-zinc-300 px-3 py-1.5 text-xs font-medium hover:border-emerald-600 dark:border-zinc-700">Zadzwoń</a>}
+                                </span>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </>
+                  )}
+                </div>
+              ) : (
               <ul className="space-y-2">
                 {catalogItems.map((item) => (
                   <li key={`${item.strain}|${item.product}`}>
@@ -430,6 +501,8 @@ export default function SearchExperience() {
                   </li>
                 ))}
               </ul>
+              )}
+              </>
             )}
           </div>
         )}
@@ -497,13 +570,7 @@ export default function SearchExperience() {
               </div>
             ) : (
               <>
-              <div className="mb-4 inline-flex rounded-xl border border-zinc-300 p-1 dark:border-zinc-700" role="group" aria-label="Widok wyników">
-                {(["list", "map"] as const).map((mode) => (
-                  <button key={mode} type="button" aria-pressed={view === mode} onClick={() => setView(mode)} className={`rounded-lg px-4 py-1.5 text-sm font-medium transition ${view === mode ? "bg-emerald-700 text-white" : "text-zinc-600 hover:text-emerald-800 dark:text-zinc-300 dark:hover:text-emerald-300"}`}>
-                    {mode === "list" ? "Lista" : "Mapa"}
-                  </button>
-                ))}
-              </div>
+              {viewToggle}
               {view === "map" && displayedOffers && (
                 <div className="mb-4">
                   <OffersMap offers={displayedOffers} onVisibleChange={onVisibleChange} />

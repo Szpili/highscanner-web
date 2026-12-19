@@ -2,11 +2,13 @@ import { NextResponse } from "next/server";
 
 const API_ROOT = "https://api.highscanner.pl/api/prices";
 const API_ORIGIN = "https://api.highscanner.pl";
+const MAP_PRODUCTS = 20; // ile najtańszych produktów z listy trafia na mapę
 
 type SearchRequest =
   | { action: "bootstrap" }
   | { action: "results"; strain?: string; product?: string; city?: string; fresh?: boolean }
   | { action: "catalog"; q?: string; city?: string }
+  | { action: "catalog_map"; products?: unknown; city?: string }
   | { action: "request_refresh"; strain: string; city: string };
 
 async function fetchApi(path: string, fresh = false) {
@@ -79,6 +81,36 @@ export async function POST(request: Request) {
     } catch {
       return json({ error: "Chwilowo nie można połączyć się z bazą ofert." }, 502);
     }
+  }
+
+  if (body.action === "catalog_map") {
+    // Mapa dla listy produktów (marka albo samo miasto): oferty kilkunastu najtańszych produktów
+    // naraz, jedna pinezka na aptekę z jej najtańszym produktem.
+    const city = typeof body.city === "string" ? body.city.trim() : "";
+    if (city.length > 100) return json({ error: "Sprawdź nazwę miasta." }, 400);
+    const products = Array.isArray(body.products)
+      ? [...new Set(body.products.filter((p): p is string => typeof p === "string").map((p) => p.trim()).filter((p) => p.length >= 2 && p.length <= 160))].slice(0, MAP_PRODUCTS)
+      : [];
+    if (!products.length) return json({ error: "Brak produktów do pokazania na mapie." }, 400);
+    const settled = await Promise.allSettled(products.map(async (product) => {
+      const params = new URLSearchParams({ product, limit: "50" });
+      if (city) params.set("city", city);
+      const rows = await fetchApi(`?${params.toString()}`);
+      if (!Array.isArray(rows)) throw new Error("invalid response");
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+      return rows.map(({ product_url, profile_url, price, ...rest }) => ({ ...rest, price_per_g: price ?? null, product }));
+    }));
+    const ok = settled.filter((r) => r.status === "fulfilled");
+    if (!ok.length) return json({ error: "Chwilowo nie można połączyć się z bazą ofert." }, 502);
+    type Row = Record<string, unknown> & { price_per_g: number | null; suspect?: boolean };
+    const best = new Map<string, Row>();
+    const score = (r: Row) => (typeof r.price_per_g === "number" && !r.suspect ? r.price_per_g : Number.POSITIVE_INFINITY);
+    for (const r of ok.flatMap((x) => (x as PromiseFulfilledResult<Row[]>).value)) {
+      const key = `${r.pharmacy ?? ""}|${r.address ?? ""}`;
+      const prev = best.get(key);
+      if (!prev || score(r) < score(prev)) best.set(key, r);
+    }
+    return json({ results: [...best.values()], products: products.length });
   }
 
   if (body.action === "results" && typeof body.product === "string") {
