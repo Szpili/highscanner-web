@@ -1,6 +1,7 @@
 "use client";
 
-import { FormEvent, KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import { FormEvent, KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import OffersMap, { type MapOffer } from "./offers-map";
 
 // ponytail: brak endpointu na zgłoszenia od użytkowników — formularz tylko udawał zapis. Włącz po podpięciu backendu.
 const REPORTS_ENABLED = false;
@@ -38,6 +39,8 @@ type Offer = {
   hours: string | null;
   product: string | null;
   seen_at: string | null;
+  lat?: number | null;
+  lng?: number | null;
 };
 
 const POPULAR_CITIES = [
@@ -97,6 +100,10 @@ export default function SearchExperience() {
   const [reportingOffer, setReportingOffer] = useState<Offer | null>(null);
   const [reportSaved, setReportSaved] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  // Lista / Mapa (issue #2). Lista domyślna; na mapie lista niżej = apteki z widocznego obszaru.
+  const [view, setView] = useState<"list" | "map">("list");
+  const [visibleOnMap, setVisibleOnMap] = useState<MapOffer[] | null>(null);
+  const onVisibleChange = useCallback((visible: MapOffer[] | null) => setVisibleOnMap(visible), []);
 
   useEffect(() => {
     let active = true;
@@ -262,13 +269,16 @@ export default function SearchExperience() {
 
   const freshnessAge = freshnessLabel(freshness);
   const freshnessIsHealthy = freshness?.status === "ok";
-  const displayedOffers = offers?.slice().sort((a, b) => {
+  // useMemo: ta sama tablica między renderami, inaczej mapa budowałaby się od nowa przy każdym renderze.
+  const displayedOffers = useMemo(() => offers?.slice().sort((a, b) => {
     const aPrice = typeof a.price_per_g === "number" && Number.isFinite(a.price_per_g) ? a.price_per_g : null;
     const bPrice = typeof b.price_per_g === "number" && Number.isFinite(b.price_per_g) ? b.price_per_g : null;
     if (aPrice === null) return bPrice === null ? 0 : 1;
     if (bPrice === null) return -1;
     return aPrice - bPrice;
-  }) ?? null;
+  }) ?? null, [offers]);
+  const visibleSet = view === "map" && visibleOnMap ? new Set<MapOffer>(visibleOnMap) : null;
+  const listedOffers = visibleSet ? displayedOffers?.filter((offer) => visibleSet.has(offer)) ?? null : displayedOffers;
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
@@ -486,8 +496,22 @@ export default function SearchExperience() {
                 <p className="mt-2 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">Spróbuj wpisać miasto dokładnie tak, jak w katalogu, albo wyczyść miasto i sprawdź wyniki z całej Polski. Brak wyniku nie oznacza, że apteka nie ma produktu.</p>
               </div>
             ) : (
+              <>
+              <div className="mb-4 inline-flex rounded-xl border border-zinc-300 p-1 dark:border-zinc-700" role="group" aria-label="Widok wyników">
+                {(["list", "map"] as const).map((mode) => (
+                  <button key={mode} type="button" aria-pressed={view === mode} onClick={() => setView(mode)} className={`rounded-lg px-4 py-1.5 text-sm font-medium transition ${view === mode ? "bg-emerald-700 text-white" : "text-zinc-600 hover:text-emerald-800 dark:text-zinc-300 dark:hover:text-emerald-300"}`}>
+                    {mode === "list" ? "Lista" : "Mapa"}
+                  </button>
+                ))}
+              </div>
+              {view === "map" && displayedOffers && (
+                <div className="mb-4">
+                  <OffersMap offers={displayedOffers} onVisibleChange={onVisibleChange} />
+                  {listedOffers && <p className="mt-3 text-sm font-medium">W widocznym obszarze: {listedOffers.length} {listedOffers.length === 1 ? "oferta" : [2, 3, 4].includes(listedOffers.length % 10) && ![12, 13, 14].includes(listedOffers.length % 100) ? "oferty" : "ofert"}</p>}
+                </div>
+              )}
               <ul className="space-y-3">
-                {displayedOffers?.map((offer, index) => (
+                {listedOffers?.map((offer, index) => (
                   <li key={`${offer.pharmacy}-${offer.product ?? "product"}-${index}`}>
                     <article className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 sm:p-6">
                       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
@@ -519,6 +543,7 @@ export default function SearchExperience() {
                   </li>
                 ))}
               </ul>
+              </>
             )}
             {offers.length > 0 && <p className="mt-4 rounded-xl bg-zinc-100 px-4 py-3 text-xs leading-relaxed text-zinc-600 dark:bg-zinc-900 dark:text-zinc-400">Obserwacje pochodzą z okna do 21 dni. Ceny i dostępność mogą się zmienić; potwierdź je bezpośrednio w aptece.</p>}
           </div>
