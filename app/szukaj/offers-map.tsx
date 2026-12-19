@@ -4,7 +4,7 @@
 // w panelu Weed-Bot: bez Google Maps, bez cookies i bez zewnętrznych skryptów (Leaflet jest w bundlu).
 import "leaflet/dist/leaflet.css";
 import { useEffect, useRef, useState } from "react";
-import type { LatLngBounds, Map as LeafletMap } from "leaflet";
+import type { CircleMarker, LatLngBounds, Map as LeafletMap } from "leaflet";
 
 export type MapOffer = {
   pharmacy: string;
@@ -70,6 +70,37 @@ export default function OffersMap({
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<LeafletMap | null>(null);
   const [ready, setReady] = useState(false);
+  const leafletRef = useRef<typeof import("leaflet") | null>(null);
+  const meRef = useRef<CircleMarker | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [locateError, setLocateError] = useState("");
+
+  // „Moja okolica”: lokalizacja tylko po kliknięciu, tylko w przeglądarce (nie idzie na nasz serwer).
+  function locateMe() {
+    const map = mapRef.current;
+    const L = leafletRef.current;
+    if (!map || !L) return;
+    if (!("geolocation" in navigator)) {
+      setLocateError("Ta przeglądarka nie udostępnia lokalizacji.");
+      return;
+    }
+    setLocating(true);
+    setLocateError("");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLocating(false);
+        const here: [number, number] = [pos.coords.latitude, pos.coords.longitude];
+        if (meRef.current) meRef.current.setLatLng(here);
+        else meRef.current = L.circleMarker(here, { radius: 8, color: "#1d4ed8", weight: 3, fillColor: "#3b82f6", fillOpacity: 0.9 }).bindTooltip("Tu jesteś").addTo(map);
+        map.setView(here, 13);
+      },
+      (err) => {
+        setLocating(false);
+        setLocateError(err.code === err.PERMISSION_DENIED ? "Brak zgody na lokalizację. Możesz ją włączyć w ustawieniach przeglądarki." : "Nie udało się ustalić lokalizacji.");
+      },
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 },
+    );
+  }
 
   const located = offers.filter(
     (o): o is Located => typeof o.lat === "number" && typeof o.lng === "number" && Number.isFinite(o.lat) && Number.isFinite(o.lng),
@@ -82,6 +113,7 @@ export default function OffersMap({
     (async () => {
       const L = (await import("leaflet")).default;
       if (cancelled || !containerRef.current) return;
+      leafletRef.current = L;
 
       map = L.map(containerRef.current, { scrollWheelZoom: false, zoomControl: true, attributionControl: true });
       mapRef.current = map;
@@ -133,6 +165,7 @@ export default function OffersMap({
       cancelled = true;
       map?.remove();
       mapRef.current = null;
+      meRef.current = null;
       onVisibleChange(null);
     };
     // Mapa budowana od nowa przy nowych wynikach.
@@ -145,10 +178,16 @@ export default function OffersMap({
       <div className="relative isolate z-0 overflow-hidden rounded-2xl border border-zinc-200 dark:border-zinc-800">
         <div ref={containerRef} className="h-[420px] w-full bg-zinc-100 sm:h-[480px] dark:bg-zinc-900" aria-label="Mapa aptek z wynikami" role="region" />
         {!ready && <div className="absolute inset-0 flex items-center justify-center text-sm text-zinc-500">Ładuję mapę…</div>}
+        {ready && (
+          <button type="button" onClick={locateMe} disabled={locating} className="absolute right-3 top-3 z-[1000] rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs font-semibold text-zinc-800 shadow-md hover:border-emerald-600 disabled:cursor-wait disabled:opacity-70">
+            {locating ? "Szukam…" : "◎ Moja okolica"}
+          </button>
+        )}
       </div>
+      {locateError && <p role="alert" className="mt-2 text-xs text-rose-700 dark:text-rose-300">{locateError}</p>}
       <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
         Przesuń lub przybliż mapę — lista poniżej pokazuje apteki z widocznego obszaru. Zielona pinezka = najtaniej, „jest” = na stanie bez zapisanej ceny, przerywana ramka = ostatnie sztuki.
-        {missing > 0 && ` ${missing} ${missing === 1 ? "oferta nie ma" : "ofert nie ma"} współrzędnych i jest tylko na liście.`}
+        {missing > 0 && ` ${missing} ${missing === 1 ? "oferta nie ma" : "ofert nie ma"} współrzędnych, więc widać ją tylko w widoku Lista.`}
       </p>
     </div>
   );

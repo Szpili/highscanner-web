@@ -2,7 +2,12 @@ import { NextResponse } from "next/server";
 
 const API_ROOT = "https://api.highscanner.pl/api/prices";
 const API_ORIGIN = "https://api.highscanner.pl";
-const MAP_PRODUCTS = 20; // ile najtańszych produktów z listy trafia na mapę
+// Ile najtańszych produktów z listy trafia na mapę i ile zapytań naraz. Cała Polska jest wolna
+// (~3 s na produkt), więc tam mniej; razem musi się zmieścić w limicie funkcji Vercela.
+const MAP_PRODUCTS_CITY = 12;
+const MAP_PRODUCTS_POLAND = 6;
+const MAP_CONCURRENCY = 3;
+const MAP_DEADLINE_MS = 8000;
 
 type SearchRequest =
   | { action: "bootstrap" }
@@ -89,17 +94,24 @@ export async function POST(request: Request) {
     const city = typeof body.city === "string" ? body.city.trim() : "";
     if (city.length > 100) return json({ error: "Sprawdź nazwę miasta." }, 400);
     const products = Array.isArray(body.products)
-      ? [...new Set(body.products.filter((p): p is string => typeof p === "string").map((p) => p.trim()).filter((p) => p.length >= 2 && p.length <= 160))].slice(0, MAP_PRODUCTS)
+      ? [...new Set(body.products.filter((p): p is string => typeof p === "string").map((p) => p.trim()).filter((p) => p.length >= 2 && p.length <= 160))].slice(0, city ? MAP_PRODUCTS_CITY : MAP_PRODUCTS_POLAND)
       : [];
     if (!products.length) return json({ error: "Brak produktów do pokazania na mapie." }, 400);
-    const settled = await Promise.allSettled(products.map(async (product) => {
+    const started = Date.now();
+    const fetchProduct = async (product: string) => {
       const params = new URLSearchParams({ product, limit: "50" });
       if (city) params.set("city", city);
       const rows = await fetchApi(`?${params.toString()}`);
       if (!Array.isArray(rows)) throw new Error("invalid response");
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
       return rows.map(({ product_url, profile_url, price, ...rest }) => ({ ...rest, price_per_g: price ?? null, product }));
-    }));
+    };
+    // Po kilka naraz (20 równoległych zapytań zatykało backend i wszystkie padały na timeout).
+    // Po terminie nie zaczynamy kolejnych; pokazujemy to, co już przyszło.
+    const settled: PromiseSettledResult<Awaited<ReturnType<typeof fetchProduct>>>[] = [];
+    for (let i = 0; i < products.length && Date.now() - started < MAP_DEADLINE_MS / 2; i += MAP_CONCURRENCY) {
+      settled.push(...(await Promise.allSettled(products.slice(i, i + MAP_CONCURRENCY).map(fetchProduct))));
+    }
     const ok = settled.filter((r) => r.status === "fulfilled");
     if (!ok.length) return json({ error: "Chwilowo nie można połączyć się z bazą ofert." }, 502);
     type Row = Record<string, unknown> & { price_per_g: number | null; suspect?: boolean };
