@@ -42,5 +42,6 @@ body {
 .hs-pop-price { margin-top: 4px; font-size: 16px; font-weight: 600; color: #047857; }
 .hs-pop-muted { color: #71717a; font-size: 12px; }
 .hs-pop-warn { color: #92400e; font-size: 12px; }
+.hs-pop-stock { color: #047857; font-size: 12px; font-weight: 600; }
 .hs-pop-links { display: flex; gap: 12px; margin-top: 6px; }
 .hs-pop-links a { color: #047857; font-weight: 600; }

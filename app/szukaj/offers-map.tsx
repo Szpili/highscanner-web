@@ -17,6 +17,8 @@ export type MapOffer = {
   hours: string | null;
   product: string | null;
   seen_at: string | null;
+  last_seen?: string | null;
+  stock_only?: boolean;
   lat?: number | null;
   lng?: number | null;
 };
@@ -46,9 +48,10 @@ function popupHtml(offer: Located, cheapest: boolean) {
     ${offer.address ? `<div>${escapeHtml(offer.address)}</div>` : ""}
     <div class="hs-pop-price">${hasPrice(offer) ? `${price(offer.price_per_g)} zł/g` : "cena do potwierdzenia"}</div>
     ${offer.product ? `<div class="hs-pop-muted">${escapeHtml(offer.product)}</div>` : ""}
+    ${offer.availability ? `<div class="hs-pop-stock">Dostępność: ${escapeHtml(offer.availability)}</div>` : offer.stock_only ? `<div class="hs-pop-stock">Na stanie (bez zapisanej ceny)</div>` : ""}
     ${offer.limited ? `<div class="hs-pop-warn">Ograniczona dostępność w obserwacji</div>` : ""}
     ${offer.suspect ? `<div class="hs-pop-warn">Cena odbiega od innych — potwierdź w aptece</div>` : ""}
-    ${offer.seen_at ? `<div class="hs-pop-muted">Odczyt: ${escapeHtml(offer.seen_at)}</div>` : ""}
+    ${offer.seen_at || offer.last_seen ? `<div class="hs-pop-muted">Odczyt: ${escapeHtml((offer.seen_at || offer.last_seen) as string)}</div>` : ""}
     ${offer.hours ? `<div class="hs-pop-muted">Godziny: ${escapeHtml(offer.hours)}</div>` : ""}
     <div class="hs-pop-links">
       <a href="${nav}" target="_blank" rel="noopener">Nawiguj ↗</a>
@@ -101,7 +104,7 @@ export default function OffersMap({
 
       for (const o of byPlace.values()) {
         const cheapest = best !== null && o.price_per_g === best && !o.suspect;
-        const label = hasPrice(o) ? `${Math.round(o.price_per_g as number)} zł` : "?";
+        const label = hasPrice(o) ? `${Math.round(o.price_per_g as number)} zł` : "jest";
         const icon = L.divIcon({
           className: "hs-pin-wrap",
           html: `<span class="hs-pin${cheapest ? " hs-pin-best" : ""}${o.limited ? " hs-pin-limited" : ""}">${label}</span>`,
@@ -144,7 +147,7 @@ export default function OffersMap({
         {!ready && <div className="absolute inset-0 flex items-center justify-center text-sm text-zinc-500">Ładuję mapę…</div>}
       </div>
       <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
-        Przesuń lub przybliż mapę — lista poniżej pokazuje apteki z widocznego obszaru. Zielona pinezka = najtaniej.
+        Przesuń lub przybliż mapę — lista poniżej pokazuje apteki z widocznego obszaru. Zielona pinezka = najtaniej, „jest” = na stanie bez zapisanej ceny, przerywana ramka = ostatnie sztuki.
         {missing > 0 && ` ${missing} ${missing === 1 ? "oferta nie ma" : "ofert nie ma"} współrzędnych i jest tylko na liście.`}
       </p>
     </div>
