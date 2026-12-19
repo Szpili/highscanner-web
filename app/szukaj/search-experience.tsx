@@ -49,7 +49,7 @@ const POPULAR_CITIES = [
   "Gliwice", "Olsztyn", "Rzeszów", "Opole", "Koszalin", "Tarnów", "Płock", "Elbląg",
 ];
 
-async function postSearch<T>(body: Record<string, string | boolean | string[]>, timeoutMs = 9000): Promise<T> {
+async function postSearch<T>(body: Record<string, string | boolean | string[] | { product: string; strain: string }[]>, timeoutMs = 9000): Promise<T> {
   const response = await fetch("/api/search", {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
@@ -86,7 +86,7 @@ export default function SearchExperience() {
   const [activeSuggestion, setActiveSuggestion] = useState(-1);
   const [offers, setOffers] = useState<Offer[] | null>(null);
   const [budcareLink, setBudcareLink] = useState<string | null>(null);
-  const [searchedFor, setSearchedFor] = useState<{ strain: string; city: string; product?: string } | null>(null);
+  const [searchedFor, setSearchedFor] = useState<{ strain: string; city: string; product?: string; productStrain?: string } | null>(null);
   // Katalog: wynik „marka + odmiana" albo samego miasta (pary odmiana × produkt) — klik = oferty produktu.
   const [catalogItems, setCatalogItems] = useState<CatalogItem[] | null>(null);
   const [catalogFor, setCatalogFor] = useState<{ q: string; city: string } | null>(null);
@@ -210,7 +210,7 @@ export default function SearchExperience() {
     setRefreshStatus("");
     setOffers(null);
     setBudcareLink(null);
-    setSearchedFor({ strain: item.strain ? `${item.strain} · ${item.product}` : item.product, city: searchCity, product: item.product });
+    setSearchedFor({ strain: item.strain ? `${item.strain} · ${item.product}` : item.product, city: searchCity, product: item.product, productStrain: item.strain });
     urlRef.current = { ...urlRef.current, produkt: item.product, odmiana: item.strain || undefined };
     writeUrl(viewRef.current);
     try {
@@ -315,7 +315,7 @@ export default function SearchExperience() {
     try {
       const data = await postSearch<{ results: Offer[]; budcare_url?: string | null }>({
         action: "results",
-        ...(searchedFor.product ? { product: searchedFor.product } : { strain: searchedFor.strain }),
+        ...(searchedFor.product ? { product: searchedFor.product, ...(searchedFor.productStrain ? { strain: searchedFor.productStrain } : {}) } : { strain: searchedFor.strain }),
         city: searchedFor.city,
         fresh: true,
       });
@@ -352,7 +352,7 @@ export default function SearchExperience() {
     if (catalogMap?.key === catalogKey || catalogMapRequested.current === catalogKey) return;
     const key = catalogKey;
     catalogMapRequested.current = key;
-    postSearch<{ results: Offer[]; products: number }>({ action: "catalog_map", products: catalogItems.map((item) => item.product), city: catalogFor.city }, 15000)
+    postSearch<{ results: Offer[]; products: number }>({ action: "catalog_map", products: catalogItems.map((item) => ({ product: item.product, strain: item.strain })), city: catalogFor.city }, 15000)
       .then((data) => { if (catalogMapRequested.current === key) setCatalogMap({ key, offers: data.results, products: data.products, error: "" }); })
       .catch((error: unknown) => {
         if (catalogMapRequested.current !== key) return;

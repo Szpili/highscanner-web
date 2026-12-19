@@ -93,13 +93,27 @@ export async function POST(request: Request) {
     // naraz, jedna pinezka na aptekę z jej najtańszym produktem.
     const city = typeof body.city === "string" ? body.city.trim() : "";
     if (city.length > 100) return json({ error: "Sprawdź nazwę miasta." }, 400);
-    const products = Array.isArray(body.products)
-      ? [...new Set(body.products.filter((p): p is string => typeof p === "string").map((p) => p.trim()).filter((p) => p.length >= 2 && p.length <= 160))].slice(0, city ? MAP_PRODUCTS_CITY : MAP_PRODUCTS_POLAND)
-      : [];
+    // Pozycja = nazwa produktu albo { product, strain } (para z katalogu: odmiany jednego produktu
+    // mają różne apteki, więc bez odmiany każda pokazywała te same oferty).
+    type MapItem = { product: string; strain: string };
+    const seen = new Set<string>();
+    const products: MapItem[] = [];
+    for (const raw of Array.isArray(body.products) ? body.products : []) {
+      const item = typeof raw === "string" ? { product: raw, strain: "" } : raw && typeof raw === "object" ? (raw as Record<string, unknown>) : null;
+      const product = typeof item?.product === "string" ? item.product.trim() : "";
+      const strain = typeof item?.strain === "string" ? item.strain.trim() : "";
+      if (product.length < 2 || product.length > 160 || strain.length > 100) continue;
+      const key = `${product}|${strain.toLowerCase()}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      products.push({ product, strain });
+      if (products.length >= (city ? MAP_PRODUCTS_CITY : MAP_PRODUCTS_POLAND)) break;
+    }
     if (!products.length) return json({ error: "Brak produktów do pokazania na mapie." }, 400);
     const started = Date.now();
-    const fetchProduct = async (product: string) => {
+    const fetchProduct = async ({ product, strain }: MapItem) => {
       const params = new URLSearchParams({ product, limit: "50" });
+      if (strain) params.set("strain", strain);
       if (city) params.set("city", city);
       const rows = await fetchApi(`?${params.toString()}`);
       if (!Array.isArray(rows)) throw new Error("invalid response");
@@ -130,10 +144,13 @@ export async function POST(request: Request) {
     if (product.length < 2 || product.length > 160) return json({ error: "Wybierz produkt z listy." }, 400);
     const city = typeof body.city === "string" ? body.city.trim() : "";
     if (city.length > 100) return json({ error: "Sprawdź nazwę miasta." }, 400);
+    const strain = typeof body.strain === "string" && body.strain.trim().length >= 2 && body.strain.trim().length <= 100 ? body.strain.trim() : "";
     const params = new URLSearchParams({ product, limit: "50" });
+    // Odmiana z pary katalogu zawęża oferty: jeden produkt bywa kilkoma odmianami w różnych aptekach.
+    if (strain) params.set("strain", strain);
     if (city) params.set("city", city);
     try {
-      const [results, budcare_url] = await Promise.all([fetchApi(`?${params.toString()}`, body.fresh === true), budcareUrl(typeof body.strain === "string" && body.strain.trim().length >= 2 && body.strain.trim().length <= 100 ? body.strain.trim() : product)]);
+      const [results, budcare_url] = await Promise.all([fetchApi(`?${params.toString()}`, body.fresh === true), budcareUrl(strain || product)]);
       if (!Array.isArray(results)) throw new Error("invalid response");
       // /api/prices ma „price"; UI oczekuje kształtu z /by_strain („price_per_g", „product").
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
