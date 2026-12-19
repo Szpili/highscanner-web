@@ -187,7 +187,7 @@ export default function OffersMap({
       {locateError && <p role="alert" className="mt-2 text-xs text-rose-700 dark:text-rose-300">{locateError}</p>}
       <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
         Przesuń lub przybliż mapę — lista poniżej pokazuje apteki z widocznego obszaru. Zielona pinezka = najtaniej, „jest” = na stanie bez zapisanej ceny, przerywana ramka = ostatnie sztuki.
-        {missing > 0 && ` ${missing} ${missing === 1 ? "oferta nie ma" : "ofert nie ma"} współrzędnych i jest tylko na liście.`}
+        {missing > 0 && ` ${missing} ${missing === 1 ? "oferta nie ma" : "ofert nie ma"} współrzędnych, więc widać ją tylko w widoku Lista.`}
       </p>
     </div>
   );

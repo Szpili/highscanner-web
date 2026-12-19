@@ -49,13 +49,13 @@ const POPULAR_CITIES = [
   "Gliwice", "Olsztyn", "Rzeszów", "Opole", "Koszalin", "Tarnów", "Płock", "Elbląg",
 ];
 
-async function postSearch<T>(body: Record<string, string | boolean | string[]>): Promise<T> {
+async function postSearch<T>(body: Record<string, string | boolean | string[]>, timeoutMs = 9000): Promise<T> {
   const response = await fetch("/api/search", {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify(body),
     cache: "no-store",
-    signal: AbortSignal.timeout(9000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
 
   const data = (await response.json().catch(() => null)) as (T & { error?: string }) | null;
@@ -117,8 +117,12 @@ export default function SearchExperience() {
     window.history.replaceState(window.history.state, "", qs ? `${window.location.pathname}?${qs}` : window.location.pathname);
   }, []);
   const viewRef = useRef<"list" | "map">("list");
+  // Numer bieżącego wyszukiwania: spóźniona odpowiedź starszego zapytania nie nadpisze nowszych wyników.
+  const requestId = useRef(0);
   const pendingUrlSearch = useRef<{ q: string; miasto: string; open?: { produkt: string; odmiana?: string } } | null>(null);
   function changeView(mode: "list" | "map") {
+    // Mapa listy produktów, która się nie wczytała, spróbuje ponownie po powrocie na Mapę.
+    if (catalogMap?.error) setCatalogMap(null);
     viewRef.current = mode;
     setView(mode);
     writeUrl(mode);
@@ -137,14 +141,14 @@ export default function SearchExperience() {
         setStrains(data.strains);
         setFreshness(data.freshness);
         const params = new URLSearchParams(window.location.search);
-        const clip = (key: string) => (params.get(key) ?? "").trim().slice(0, 160);
+        const clip = (key: string, max = 100) => (params.get(key) ?? "").trim().slice(0, max);
         const q = clip("q");
         const miasto = clip("miasto");
         if (params.get("widok") === "mapa") { viewRef.current = "map"; setView("map"); }
         if (q || miasto) {
           setStrainQuery(q);
           setCity(miasto);
-          const produkt = clip("produkt");
+          const produkt = clip("produkt", 160);
           pendingUrlSearch.current = { q, miasto, open: produkt ? { produkt, odmiana: clip("odmiana") || undefined } : undefined };
         }
       })
@@ -200,6 +204,7 @@ export default function SearchExperience() {
   }
 
   async function openProduct(item: CatalogItem, searchCity: string) {
+    const id = ++requestId.current;
     setLoading(true);
     setSearchError("");
     setRefreshStatus("");
@@ -210,12 +215,14 @@ export default function SearchExperience() {
     writeUrl(viewRef.current);
     try {
       const data = await postSearch<{ results: Offer[]; budcare_url?: string | null }>({ action: "results", product: item.product, ...(item.strain ? { strain: item.strain } : {}), city: searchCity });
+      if (id !== requestId.current) return;
       setOffers(data.results);
       setBudcareLink(data.budcare_url ?? null);
     } catch (error) {
+      if (id !== requestId.current) return;
       setSearchError(error instanceof Error ? error.message : "Chwilowo nie można pobrać ofert.");
     } finally {
-      setLoading(false);
+      if (id === requestId.current) setLoading(false);
     }
   }
 
@@ -235,6 +242,7 @@ export default function SearchExperience() {
   async function runSearch(q: string, searchCity: string, strainList: Strain[], open?: { produkt: string; odmiana?: string }) {
     const lower = q.toLocaleLowerCase("pl-PL");
     const strain = strainList.find((item) => item.strain.toLocaleLowerCase("pl-PL") === lower)?.strain ?? "";
+    const id = ++requestId.current;
     urlRef.current = { q, miasto: searchCity };
     writeUrl(viewRef.current);
     if (!strain) {
@@ -248,12 +256,14 @@ export default function SearchExperience() {
       setCatalogFor({ q, city: searchCity });
       try {
         const data = await postSearch<{ items: CatalogItem[] }>({ action: "catalog", q, city: searchCity });
+        if (id !== requestId.current) return;
         setCatalogItems(data.items);
         setLoading(false);
         const fromUrl = open ? data.items.find((item) => item.product === open.produkt && (!open.odmiana || item.strain === open.odmiana)) : undefined;
         if (fromUrl) void openProduct(fromUrl, searchCity);
         else if (data.items.length === 1) void openProduct(data.items[0], searchCity);
       } catch (error) {
+        if (id !== requestId.current) return;
         setSearchError(error instanceof Error ? error.message : "Chwilowo nie można pobrać katalogu.");
         setLoading(false);
       }
@@ -270,20 +280,22 @@ export default function SearchExperience() {
     setSearchedFor({ strain, city: searchCity });
     try {
       const data = await postSearch<{ results: Offer[]; budcare_url?: string | null }>({ action: "results", strain, city: searchCity });
+      if (id !== requestId.current) return;
       setOffers(data.results);
       setBudcareLink(data.budcare_url ?? null);
       if (searchCity) {
         setRefreshStatus("requesting");
         void postSearch<{ status: string }>({ action: "request_refresh", strain, city: searchCity })
-          .then((result) => setRefreshStatus(result.status))
-          .catch(() => setRefreshStatus("unavailable"));
+          .then((result) => { if (id === requestId.current) setRefreshStatus(result.status); })
+          .catch(() => { if (id === requestId.current) setRefreshStatus("unavailable"); });
       } else {
         setRefreshStatus("city_required");
       }
     } catch (error) {
+      if (id !== requestId.current) return;
       setSearchError(error instanceof Error ? error.message : "Chwilowo nie można pobrać ofert.");
     } finally {
-      setLoading(false);
+      if (id === requestId.current) setLoading(false);
     }
   }
 
@@ -298,6 +310,7 @@ export default function SearchExperience() {
 
   async function checkForNewerResults() {
     if (!searchedFor || refreshingResults) return;
+    const id = requestId.current;
     setRefreshingResults(true);
     try {
       const data = await postSearch<{ results: Offer[]; budcare_url?: string | null }>({
@@ -306,10 +319,11 @@ export default function SearchExperience() {
         city: searchedFor.city,
         fresh: true,
       });
+      if (id !== requestId.current) return;
       setOffers(data.results);
       setBudcareLink((prev) => data.budcare_url ?? prev);
     } catch (error) {
-      setSearchError(error instanceof Error ? error.message : "Nie udało się odświeżyć wyników.");
+      if (id === requestId.current) setSearchError(error instanceof Error ? error.message : "Nie udało się odświeżyć wyników.");
     } finally {
       setRefreshingResults(false);
     }
@@ -338,7 +352,7 @@ export default function SearchExperience() {
     if (catalogMap?.key === catalogKey || catalogMapRequested.current === catalogKey) return;
     const key = catalogKey;
     catalogMapRequested.current = key;
-    postSearch<{ results: Offer[]; products: number }>({ action: "catalog_map", products: catalogItems.map((item) => item.product), city: catalogFor.city })
+    postSearch<{ results: Offer[]; products: number }>({ action: "catalog_map", products: catalogItems.map((item) => item.product), city: catalogFor.city }, 15000)
       .then((data) => { if (catalogMapRequested.current === key) setCatalogMap({ key, offers: data.results, products: data.products, error: "" }); })
       .catch((error: unknown) => {
         if (catalogMapRequested.current !== key) return;
@@ -347,7 +361,8 @@ export default function SearchExperience() {
       });
   }, [view, loading, catalogKey, catalogItems, catalogFor, offers, catalogMap?.key]);
   const currentCatalogMap = catalogMap?.key === catalogKey ? catalogMap : null;
-  const catalogMapOffers = useMemo(() => catalogMap?.offers?.slice().sort((a, b) => (a.price_per_g ?? 1e9) - (b.price_per_g ?? 1e9)) ?? null, [catalogMap?.offers]);
+  const rawCatalogMapOffers = catalogMap?.offers ?? null;
+  const catalogMapOffers = useMemo(() => rawCatalogMapOffers?.slice().sort((a, b) => (a.price_per_g ?? 1e9) - (b.price_per_g ?? 1e9)) ?? null, [rawCatalogMapOffers]);
   const shownCatalogMapOffers = currentCatalogMap ? catalogMapOffers : null;
   const catalogVisible = view === "map" && visibleOnMap && shownCatalogMapOffers ? shownCatalogMapOffers.filter((offer) => visibleOnMap.includes(offer)) : null;
 
@@ -509,7 +524,7 @@ export default function SearchExperience() {
                     <>
                       <OffersMap offers={shownCatalogMapOffers} onVisibleChange={onVisibleChange} />
                       <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
-                        Pinezka = najtańszy z {currentCatalogMap?.products ?? 0} {new Set(catalogItems.map((c) => c.product)).size > (currentCatalogMap?.products ?? 0) ? "najtańszych produktów z listy" : "produktów z listy"} w tej aptece. Kliknij aptekę na liście niżej, żeby zobaczyć wszystkie jej oferty dla tego produktu.
+                        Pinezka = najtańszy z {currentCatalogMap?.products ?? 0} {new Set(catalogItems.map((c) => c.product)).size > (currentCatalogMap?.products ?? 0) ? "najtańszych produktów z listy" : "produktów z listy"} w tej aptece. Kliknij aptekę na liście niżej, żeby zobaczyć wszystkie oferty tego produktu.
                       </p>
                       {catalogVisible && <p className="mt-3 text-sm font-medium">W widocznym obszarze: {catalogVisible.length} {catalogVisible.length === 1 ? "apteka" : [2, 3, 4].includes(catalogVisible.length % 10) && ![12, 13, 14].includes(catalogVisible.length % 100) ? "apteki" : "aptek"}</p>}
                       <ul className="mt-3 space-y-2">
@@ -571,7 +586,7 @@ export default function SearchExperience() {
           <div>
             <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
               <div>
-                {catalogItems !== null && catalogItems.length > 1 && <button type="button" onClick={() => { setOffers(null); setSearchedFor(null); urlRef.current = { q: urlRef.current.q, miasto: urlRef.current.miasto }; writeUrl(viewRef.current); }} className="mb-2 text-xs font-medium text-emerald-700 underline underline-offset-2 dark:text-emerald-400">← wróć do listy produktów</button>}
+                {catalogItems !== null && catalogItems.length > 1 && <button type="button" onClick={() => { requestId.current++; setOffers(null); setSearchedFor(null); setRefreshingResults(false); urlRef.current = { q: urlRef.current.q, miasto: urlRef.current.miasto }; writeUrl(viewRef.current); }} className="mb-2 text-xs font-medium text-emerald-700 underline underline-offset-2 dark:text-emerald-400">← wróć do listy produktów</button>}
                 <p className="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-500">Wyniki dla</p>
                 <h2 className="mt-1 text-xl font-semibold tracking-tight">{searchedFor.strain}</h2>
                 <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{searchedFor.city || "Cała Polska"}</p>
