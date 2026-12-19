@@ -457,7 +457,7 @@ export default function SearchExperience() {
                     <>
                       <OffersMap offers={shownCatalogMapOffers} onVisibleChange={onVisibleChange} />
                       <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
-                        Pinezka = najtańszy z {currentCatalogMap?.products ?? 0} {catalogItems.length > (currentCatalogMap?.products ?? 0) ? "najtańszych produktów z listy" : "produktów z listy"} w tej aptece. Kliknij aptekę na liście niżej, żeby zobaczyć wszystkie jej oferty dla tego produktu.
+                        Pinezka = najtańszy z {currentCatalogMap?.products ?? 0} {new Set(catalogItems.map((c) => c.product)).size > (currentCatalogMap?.products ?? 0) ? "najtańszych produktów z listy" : "produktów z listy"} w tej aptece. Kliknij aptekę na liście niżej, żeby zobaczyć wszystkie jej oferty dla tego produktu.
                       </p>
                       {catalogVisible && <p className="mt-3 text-sm font-medium">W widocznym obszarze: {catalogVisible.length} {catalogVisible.length === 1 ? "apteka" : [2, 3, 4].includes(catalogVisible.length % 10) && ![12, 13, 14].includes(catalogVisible.length % 100) ? "apteki" : "aptek"}</p>}
                       <ul className="mt-3 space-y-2">
@@ -469,7 +469,7 @@ export default function SearchExperience() {
                                 <button type="button" onClick={() => item && openProduct(item, catalogFor.city)} className="min-w-0 text-left">
                                   <span className="block text-base font-semibold">{offer.pharmacy || "Apteka"}</span>
                                   {offer.address && <span className="block text-sm text-zinc-600 dark:text-zinc-400">{offer.address}</span>}
-                                  <span className="mt-1 block text-xs text-zinc-500">{item?.strain ? `${item.strain} · ` : ""}{offer.product}{offer.availability ? ` · ${offer.availability}` : ""}</span>
+                                  <span className="mt-1 block text-xs text-zinc-500">{offer.product}{offer.availability ? ` · ${offer.availability}` : ""}</span>
                                 </button>
                                 <span className="flex shrink-0 flex-col items-end gap-2">
                                   <span className="text-lg font-semibold text-emerald-800 dark:text-emerald-300">{typeof offer.price_per_g === "number" ? `${price(offer.price_per_g)} zł` : "—"}</span>
