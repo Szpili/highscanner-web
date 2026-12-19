@@ -102,6 +102,27 @@ export default function SearchExperience() {
   const inputRef = useRef<HTMLInputElement>(null);
   // Lista / Mapa (issue #2). Lista domyślna; na mapie lista niżej = apteki z widocznego obszaru.
   const [view, setView] = useState<"list" | "map">("list");
+  // Wyszukiwanie w adresie strony (?q=&miasto=&produkt=&odmiana=&widok=mapa): da się dodać do zakładek
+  // i wysłać link. replaceState, bez przeładowania i bez wpisów w historii przy każdym kliknięciu.
+  const urlRef = useRef<{ q: string; miasto: string; produkt?: string; odmiana?: string }>({ q: "", miasto: "" });
+  const writeUrl = useCallback((mode: "list" | "map") => {
+    const params = new URLSearchParams();
+    const state = urlRef.current;
+    if (state.q) params.set("q", state.q);
+    if (state.miasto) params.set("miasto", state.miasto);
+    if (state.produkt) params.set("produkt", state.produkt);
+    if (state.odmiana) params.set("odmiana", state.odmiana);
+    if (mode === "map") params.set("widok", "mapa");
+    const qs = params.toString();
+    window.history.replaceState(window.history.state, "", qs ? `${window.location.pathname}?${qs}` : window.location.pathname);
+  }, []);
+  const viewRef = useRef<"list" | "map">("list");
+  const pendingUrlSearch = useRef<{ q: string; miasto: string; open?: { produkt: string; odmiana?: string } } | null>(null);
+  function changeView(mode: "list" | "map") {
+    viewRef.current = mode;
+    setView(mode);
+    writeUrl(mode);
+  }
   const [visibleOnMap, setVisibleOnMap] = useState<MapOffer[] | null>(null);
   const onVisibleChange = useCallback((visible: MapOffer[] | null) => setVisibleOnMap(visible), []);
   // Mapa dla listy produktów (wyszukiwanie marki albo samego miasta).
@@ -115,6 +136,17 @@ export default function SearchExperience() {
         if (!active) return;
         setStrains(data.strains);
         setFreshness(data.freshness);
+        const params = new URLSearchParams(window.location.search);
+        const clip = (key: string) => (params.get(key) ?? "").trim().slice(0, 160);
+        const q = clip("q");
+        const miasto = clip("miasto");
+        if (params.get("widok") === "mapa") { viewRef.current = "map"; setView("map"); }
+        if (q || miasto) {
+          setStrainQuery(q);
+          setCity(miasto);
+          const produkt = clip("produkt");
+          pendingUrlSearch.current = { q, miasto, open: produkt ? { produkt, odmiana: clip("odmiana") || undefined } : undefined };
+        }
       })
       .catch((error: unknown) => {
         if (!active) return;
@@ -174,6 +206,8 @@ export default function SearchExperience() {
     setOffers(null);
     setBudcareLink(null);
     setSearchedFor({ strain: item.strain ? `${item.strain} · ${item.product}` : item.product, city: searchCity, product: item.product });
+    urlRef.current = { ...urlRef.current, produkt: item.product, odmiana: item.strain || undefined };
+    writeUrl(viewRef.current);
     try {
       const data = await postSearch<{ results: Offer[]; budcare_url?: string | null }>({ action: "results", product: item.product, ...(item.strain ? { strain: item.strain } : {}), city: searchCity });
       setOffers(data.results);
@@ -188,16 +222,23 @@ export default function SearchExperience() {
   async function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSuggestionsOpen(false);
-    const strain = chosenStrain();
     const q = strainQuery.trim();
     const searchCity = city.trim();
+    if (!chosenStrain() && !q && !searchCity) {
+      setSearchError("Wpisz odmianę, markę albo miasto.");
+      inputRef.current?.focus();
+      return;
+    }
+    await runSearch(q, searchCity, strains);
+  }
+
+  async function runSearch(q: string, searchCity: string, strainList: Strain[], open?: { produkt: string; odmiana?: string }) {
+    const lower = q.toLocaleLowerCase("pl-PL");
+    const strain = strainList.find((item) => item.strain.toLocaleLowerCase("pl-PL") === lower)?.strain ?? "";
+    urlRef.current = { q, miasto: searchCity };
+    writeUrl(viewRef.current);
     if (!strain) {
       // Marka, produkt, kawałek nazwy albo samo miasto → katalog par odmiana × produkt.
-      if (!q && !searchCity) {
-        setSearchError("Wpisz odmianę, markę albo miasto.");
-        inputRef.current?.focus();
-        return;
-      }
       setLoading(true);
       setSearchError("");
       setRefreshStatus("");
@@ -209,7 +250,9 @@ export default function SearchExperience() {
         const data = await postSearch<{ items: CatalogItem[] }>({ action: "catalog", q, city: searchCity });
         setCatalogItems(data.items);
         setLoading(false);
-        if (data.items.length === 1) void openProduct(data.items[0], searchCity);
+        const fromUrl = open ? data.items.find((item) => item.product === open.produkt && (!open.odmiana || item.strain === open.odmiana)) : undefined;
+        if (fromUrl) void openProduct(fromUrl, searchCity);
+        else if (data.items.length === 1) void openProduct(data.items[0], searchCity);
       } catch (error) {
         setSearchError(error instanceof Error ? error.message : "Chwilowo nie można pobrać katalogu.");
         setLoading(false);
@@ -243,6 +286,15 @@ export default function SearchExperience() {
       setLoading(false);
     }
   }
+
+  // Wyszukiwanie z adresu strony, gdy katalog odmian już jest (ustawiane w bootstrapie).
+  useEffect(() => {
+    const pending = pendingUrlSearch.current;
+    if (!pending || !strains.length) return;
+    pendingUrlSearch.current = null;
+    void runSearch(pending.q, pending.miasto, strains, pending.open);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [strains]);
 
   async function checkForNewerResults() {
     if (!searchedFor || refreshingResults) return;
@@ -282,7 +334,7 @@ export default function SearchExperience() {
   }) ?? null, [offers]);
   const catalogKey = catalogItems && catalogFor ? `${catalogFor.q}|${catalogFor.city}|${catalogItems.length}` : "";
   useEffect(() => {
-    if (view !== "map" || !catalogItems?.length || !catalogFor || offers !== null) return;
+    if (view !== "map" || loading || !catalogItems?.length || !catalogFor || offers !== null) return;
     if (catalogMap?.key === catalogKey || catalogMapRequested.current === catalogKey) return;
     const key = catalogKey;
     catalogMapRequested.current = key;
@@ -293,7 +345,7 @@ export default function SearchExperience() {
         catalogMapRequested.current = ""; // pozwól spróbować ponownie po przełączeniu widoku
         setCatalogMap({ key, offers: null, products: 0, error: error instanceof Error ? error.message : "Nie udało się pobrać mapy." });
       });
-  }, [view, catalogKey, catalogItems, catalogFor, offers, catalogMap?.key]);
+  }, [view, loading, catalogKey, catalogItems, catalogFor, offers, catalogMap?.key]);
   const currentCatalogMap = catalogMap?.key === catalogKey ? catalogMap : null;
   const catalogMapOffers = useMemo(() => catalogMap?.offers?.slice().sort((a, b) => (a.price_per_g ?? 1e9) - (b.price_per_g ?? 1e9)) ?? null, [catalogMap?.offers]);
   const shownCatalogMapOffers = currentCatalogMap ? catalogMapOffers : null;
@@ -305,7 +357,7 @@ export default function SearchExperience() {
   const viewToggle = (
     <div className="mb-4 inline-flex rounded-xl border border-zinc-300 p-1 dark:border-zinc-700" role="group" aria-label="Widok wyników">
       {(["list", "map"] as const).map((mode) => (
-        <button key={mode} type="button" aria-pressed={view === mode} onClick={() => setView(mode)} className={`rounded-lg px-4 py-1.5 text-sm font-medium transition ${view === mode ? "bg-emerald-700 text-white" : "text-zinc-600 hover:text-emerald-800 dark:text-zinc-300 dark:hover:text-emerald-300"}`}>
+        <button key={mode} type="button" aria-pressed={view === mode} onClick={() => changeView(mode)} className={`rounded-lg px-4 py-1.5 text-sm font-medium transition ${view === mode ? "bg-emerald-700 text-white" : "text-zinc-600 hover:text-emerald-800 dark:text-zinc-300 dark:hover:text-emerald-300"}`}>
           {mode === "list" ? "Lista" : "Mapa"}
         </button>
       ))}
@@ -412,7 +464,7 @@ export default function SearchExperience() {
 
         <p className="mt-5 flex gap-2 border-t border-zinc-100 pt-4 text-xs leading-relaxed text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
           <span className="mt-0.5 shrink-0 text-emerald-700 dark:text-emerald-400" aria-hidden="true">ⓘ</span>
-          Wybrana odmiana i miasto trafiają do serwera, aby pobrać oferty. Przy wyszukiwaniu z miastem możemy też zlecić odświeżenie cen — może to chwilę potrwać. Wyszukiwarka nie używa GPS ani kont użytkowników.
+          Wybrana odmiana i miasto trafiają do serwera, aby pobrać oferty. Przy wyszukiwaniu z miastem możemy też zlecić odświeżenie cen — może to chwilę potrwać. Bez kont użytkowników. Lokalizację (przycisk „Moja okolica” na mapie) sprawdza tylko Twoja przeglądarka i nie wysyłamy jej na nasz serwer.
         </p>
       </section>
 
@@ -519,7 +571,7 @@ export default function SearchExperience() {
           <div>
             <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
               <div>
-                {catalogItems !== null && catalogItems.length > 1 && <button type="button" onClick={() => { setOffers(null); setSearchedFor(null); }} className="mb-2 text-xs font-medium text-emerald-700 underline underline-offset-2 dark:text-emerald-400">← wróć do listy produktów</button>}
+                {catalogItems !== null && catalogItems.length > 1 && <button type="button" onClick={() => { setOffers(null); setSearchedFor(null); urlRef.current = { q: urlRef.current.q, miasto: urlRef.current.miasto }; writeUrl(viewRef.current); }} className="mb-2 text-xs font-medium text-emerald-700 underline underline-offset-2 dark:text-emerald-400">← wróć do listy produktów</button>}
                 <p className="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-500">Wyniki dla</p>
                 <h2 className="mt-1 text-xl font-semibold tracking-tight">{searchedFor.strain}</h2>
                 <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{searchedFor.city || "Cała Polska"}</p>
