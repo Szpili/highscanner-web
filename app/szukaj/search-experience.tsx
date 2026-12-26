@@ -2,6 +2,7 @@
 
 import { FormEvent, KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import OffersMap, { type MapOffer } from "./offers-map";
+import PriceHistory from "./price-history";
 
 // ponytail: brak endpointu na zgłoszenia od użytkowników — formularz tylko udawał zapis. Włącz po podpięciu backendu.
 const REPORTS_ENABLED = false;
@@ -629,6 +630,13 @@ export default function SearchExperience() {
                 Dodaj obserwację
               </button>
             </div>}
+
+            <PriceHistory
+              key={`${searchedFor.strain}|${searchedFor.product ?? ""}|${searchedFor.city}`}
+              strain={searchedFor.product ? searchedFor.productStrain ?? "" : searchedFor.strain}
+              product={searchedFor.product}
+              city={searchedFor.city}
+            />
 
             {offers.length === 0 ? (
               <div className="rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">

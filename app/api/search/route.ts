@@ -14,12 +14,13 @@ type SearchRequest =
   | { action: "results"; strain?: string; product?: string; city?: string; fresh?: boolean }
   | { action: "catalog"; q?: string; city?: string }
   | { action: "catalog_map"; products?: unknown; city?: string }
+  | { action: "history"; strain?: string; product?: string; city?: string }
   | { action: "request_refresh"; strain: string; city: string };
 
-async function fetchApi(path: string, fresh = false) {
+async function fetchApi(path: string, fresh = false, revalidate = 60) {
   const response = await fetch(`${API_ROOT}${path}`, {
     headers: { accept: "application/json" },
-    ...(fresh ? { cache: "no-store" as const } : { next: { revalidate: 60 } }),
+    ...(fresh ? { cache: "no-store" as const } : { next: { revalidate } }),
     signal: AbortSignal.timeout(6500),
   });
 
@@ -179,6 +180,26 @@ export async function POST(request: Request) {
       return json({ budcare_url, results: results.map(({ product_url, profile_url, ...rest }) => rest) });
     } catch {
       return json({ error: "Chwilowo nie można połączyć się z bazą ofert." }, 502);
+    }
+  }
+
+  if (body.action === "history") {
+    // Historia ceny odmiany albo produktu; miasto puste = cała Polska.
+    const strain = typeof body.strain === "string" ? body.strain.trim() : "";
+    const product = typeof body.product === "string" ? body.product.trim() : "";
+    const city = typeof body.city === "string" ? body.city.trim() : "";
+    if (strain.length > 100 || product.length > 160 || city.length > 100) return json({ error: "Za długie zapytanie." }, 400);
+    if (strain.length < 2 && product.length < 2) return json({ error: "Wybierz odmianę z listy." }, 400);
+    const params = new URLSearchParams({ days: "90" });
+    if (strain) params.set("strain", strain);
+    if (product) params.set("product", product);
+    if (city) params.set("city", city);
+    try {
+      const history = (await fetchApi(`/history?${params.toString()}`, false, 600)) as { points?: unknown; unit?: unknown } | null;
+      if (!Array.isArray(history?.points)) throw new Error("invalid response");
+      return json({ points: history.points, unit: history.unit === "/op." ? "/op." : "/g" });
+    } catch {
+      return json({ error: "Chwilowo nie można pobrać historii ceny." }, 502);
     }
   }
 
