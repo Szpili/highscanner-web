@@ -9,6 +9,10 @@ const DAY = 86_400_000;
 const PERIODS = [30, 90] as const;
 // Dłuższa przerwa w odczytach = przerwa w linii. Nie rysujemy ceny, której nikt nie widział.
 const MAX_GAP_DAYS = 7;
+// Tyle dni backend trzyma ostatnią cenę apteki (HISTORY_CARRY_DAYS).
+const PRICE_VALID_DAYS = 14;
+// Poniżej tylu aptek ostrzegamy, że mediana skacze od pojedynczej zmiany ceny.
+const FEW_PHARMACIES = 4;
 const HEIGHT = 220;
 const PAD = { top: 14, right: 14, bottom: 26, left: 44 };
 const SERIES = [
@@ -222,7 +226,7 @@ export default function PriceHistory({ strain, product, city }: { strain: string
                   </div>
                   <Chart key={days} points={points} days={days} unit={result.unit} today={result.today} />
                   <p className="mt-3 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
-                    Dni z odczytami: {points.length} z {days}{toTime(points[0].date) > result.today - (days - MAX_GAP_DAYS) * DAY ? `, pierwszy ${dayLabel(toTime(points[0].date), true)}` : ""}. Cena apteki liczy się do kolejnego odczytu, najwyżej {MAX_GAP_DAYS} dni. Bez ostatnich sztuk. Przerwa w linii oznacza brak odczytów.
+                    Dni z odczytami: {points.length} z {days}{toTime(points[0].date) > result.today - (days - MAX_GAP_DAYS) * DAY ? `, pierwszy ${dayLabel(toTime(points[0].date), true)}` : ""}. Cena apteki liczy się do kolejnego odczytu, najwyżej {PRICE_VALID_DAYS} dni. Bez ostatnich sztuk. Przerwa w linii oznacza brak odczytów.{last.pharmacies < FEW_PHARMACIES ? ` Ostatni wynik opiera się na małej liczbie aptek (${last.pharmacies}), więc jedna zmiana ceny mocno przesuwa medianę.` : ""}
                   </p>
                   <details className="mt-3 text-xs">
                     <summary className="cursor-pointer font-medium text-emerald-700 dark:text-emerald-400">Pokaż liczby w tabeli</summary>
