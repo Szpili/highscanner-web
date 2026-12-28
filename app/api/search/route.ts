@@ -211,8 +211,8 @@ export async function POST(request: Request) {
       return json({ status: "city_required" });
     }
 
-    // The credential stays on the server. The phone fleet consumes the normal
-    // /api/tasks/next queue; a web search only asks the backend to seed a job.
+    // The credential stays on the server. A web search only asks the backend
+    // to queue a price check.
     const key = process.env.HIGHSCANNER_WEB_REFRESH_KEY;
     if (!key) return json({ status: "not_configured" });
 
