@@ -31,11 +31,11 @@ export default async function Home() {
     <div className="flex flex-col flex-1 pb-20 sm:pb-0">
       {/* Top nav */}
       <header className="border-b border-zinc-200 dark:border-zinc-800 sticky top-0 z-30 bg-white/90 dark:bg-zinc-950/90 backdrop-blur supports-[backdrop-filter]:bg-white/75 supports-[backdrop-filter]:dark:bg-zinc-950/75">
-        <div className="mx-auto max-w-5xl px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between">
+        <div className="mx-auto max-w-5xl px-4 sm:px-6 py-2 sm:py-4 flex flex-wrap items-center justify-between gap-y-1">
           <Link href="/" className="font-semibold tracking-tight text-base sm:text-lg">
-            HighScanner<span className="text-emerald-600">.pl</span>
+            HighScanner<span className="text-emerald-700 dark:text-emerald-400">.pl</span>
           </Link>
-          <nav className="flex gap-4 sm:gap-6 text-xs sm:text-sm">
+          <nav aria-label="Nawigacja główna" className="flex w-full flex-wrap items-center justify-between gap-x-2 text-xs sm:w-auto sm:gap-6 sm:text-sm [&_a]:inline-flex [&_a]:min-h-9 [&_a]:items-center">
             <Link href="/szukaj" className="font-medium text-emerald-700 hover:underline dark:text-emerald-400">
               Szukaj cen
             </Link>
@@ -57,13 +57,13 @@ export default async function Home() {
 
       {/* Hero */}
       <section className="border-b border-zinc-200 dark:border-zinc-800">
-        <div className="mx-auto max-w-5xl px-4 sm:px-6 py-10 sm:py-28">
+        <div className="mx-auto max-w-5xl px-4 sm:px-6 py-6 sm:py-28">
           <span className="inline-flex items-center rounded-full bg-emerald-100 dark:bg-emerald-900/40 px-3 py-1 text-xs font-medium text-emerald-800 dark:text-emerald-200">
-            Obserwowane ceny · do potwierdzenia
+            Medyczna marihuana · ceny do potwierdzenia
           </span>
           <h1 className="mt-5 text-3xl sm:text-6xl font-semibold tracking-tight leading-[1.1]">
             Porównaj obserwowane ceny{" "}
-            <span className="text-emerald-600">w swoim mieście.</span>
+            <span className="text-emerald-700 dark:text-emerald-400">w swoim mieście.</span>
           </h1>
           <p className="mt-5 max-w-2xl text-base sm:text-lg text-zinc-600 dark:text-zinc-400 leading-relaxed">
             Wybierz odmianę i miasto, a zobaczysz zapisane ceny z aptek.
@@ -73,7 +73,7 @@ export default async function Home() {
           <div className="mt-7 sm:mt-10 flex flex-col sm:flex-row gap-2 sm:gap-3">
             <Link
               href="/szukaj"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white px-6 py-3.5 sm:py-3 text-base font-medium transition-colors shadow-sm shadow-emerald-600/20"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-900 text-white px-6 py-3.5 sm:py-3 text-base font-medium transition-colors shadow-sm shadow-emerald-600/20"
             >
               Sprawdź ceny
               <span aria-hidden>→</span>
@@ -101,7 +101,7 @@ export default async function Home() {
               Dołącz na Discorda
             </a>
           </div>
-          <p className="mt-5 sm:mt-6 text-xs text-zinc-500 dark:text-zinc-500">
+          <p className="mt-5 sm:mt-6 text-xs text-zinc-500 dark:text-zinc-400">
             Zero reklam aptek i leków, zero afiliacji, bez zbierania danych
             osobowych pacjentów. Robione po pracy, dla siebie i dla innych.
           </p>
@@ -129,7 +129,7 @@ export default async function Home() {
             ))}
           </div>
           {upd && (
-            <p className="mt-6 text-xs text-zinc-500 dark:text-zinc-500">
+            <p className="mt-6 text-xs text-zinc-500 dark:text-zinc-400">
               Ostatni zapis w całej bazie cen: {upd}
             </p>
           )}
@@ -167,7 +167,7 @@ export default async function Home() {
                 key={c.step}
                 className="rounded-lg border border-zinc-200 dark:border-zinc-800 p-6"
               >
-                <div className="text-emerald-600 font-mono text-sm">
+                <div className="text-emerald-700 dark:text-emerald-400 font-mono text-sm">
                   /{c.step}
                 </div>
                 <h3 className="mt-3 text-lg font-semibold">{c.title}</h3>
@@ -240,7 +240,7 @@ export default async function Home() {
                 href="https://revolut.me/dawajsos"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white px-6 py-3 text-base font-medium transition-colors"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-900 text-white px-6 py-3 text-base font-medium transition-colors"
               >
                 Wesprzyj przez Revolut
               </a>
@@ -263,7 +263,7 @@ export default async function Home() {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6">
             <div>
               <div className="font-semibold text-lg tracking-tight">
-                HighScanner<span className="text-emerald-600">.pl</span>
+                HighScanner<span className="text-emerald-700 dark:text-emerald-400">.pl</span>
               </div>
               <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
                 Skaner cen medycznej marihuany w polskich aptekach.
@@ -300,7 +300,7 @@ export default async function Home() {
               </Link>
             </div>
           </div>
-          <div className="mt-10 pt-6 border-t border-zinc-200 dark:border-zinc-800 text-xs text-zinc-500 dark:text-zinc-500">
+          <div className="mt-10 pt-6 border-t border-zinc-200 dark:border-zinc-800 text-xs text-zinc-500 dark:text-zinc-400">
             <p>
               HighScanner nie sprzedaje leków, nie pośredniczy w sprzedaży
               i nie udziela porad medycznych. Dane o cenach pochodzą od
@@ -332,7 +332,7 @@ export default async function Home() {
         <div className="mx-auto max-w-5xl px-3 py-2.5 flex gap-2">
           <Link
             href="/szukaj"
-            className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 active:bg-emerald-800 text-white px-3 py-3 text-sm font-medium shadow-sm shadow-emerald-600/20"
+            className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-700 active:bg-emerald-800 text-white px-3 py-3 text-sm font-medium shadow-sm shadow-emerald-600/20"
           >
             Szukaj cen
             <span aria-hidden>→</span>
