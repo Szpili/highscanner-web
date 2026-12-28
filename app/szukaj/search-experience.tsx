@@ -51,13 +51,23 @@ const POPULAR_CITIES = [
 ];
 
 async function postSearch<T>(body: Record<string, string | boolean | string[] | { product: string; strain: string }[]>, timeoutMs = 9000): Promise<T> {
-  const response = await fetch("/api/search", {
+  // Jedna cicha ponowna próba: restart backendu albo chwilowy zator zwykle mija po sekundzie.
+  const send = () => fetch("/api/search", {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify(body),
     cache: "no-store",
     signal: AbortSignal.timeout(timeoutMs),
+  }).catch((error: unknown) => {
+    throw new Error(error instanceof DOMException && error.name === "TimeoutError"
+      ? "Serwer odpowiada zbyt wolno. Spróbuj ponownie za chwilę."
+      : "Brak połączenia z serwerem. Spróbuj ponownie za chwilę.");
   });
+  let response = await send();
+  if (response.status >= 500) {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    response = await send();
+  }
 
   const data = (await response.json().catch(() => null)) as (T & { error?: string }) | null;
   if (!response.ok || !data) throw new Error(data?.error || "Nie udało się pobrać danych.");
