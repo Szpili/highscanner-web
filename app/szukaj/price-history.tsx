@@ -47,6 +47,20 @@ function Chart({ points, days, unit, today }: { points: HistoryPoint[]; days: nu
     return () => observer.disconnect();
   }, []);
 
+  const dismissed = useRef(false);
+  const tooltipOpen = active !== null;
+  useEffect(() => {
+    if (!tooltipOpen) return;
+    function dismiss(event: globalThis.KeyboardEvent) {
+      if (event.key === "Escape") {
+        dismissed.current = true;
+        setActive(null);
+      }
+    }
+    document.addEventListener("keydown", dismiss);
+    return () => document.removeEventListener("keydown", dismiss);
+  }, [tooltipOpen]);
+
   const start = today - (days - 1) * DAY;
   const ticks = niceTicks(Math.min(...points.map((p) => p.min)), Math.max(...points.map((p) => p.median)));
   const x = (time: number) => PAD.left + ((time - start) / (today - start)) * (width - PAD.left - PAD.right);
@@ -64,6 +78,8 @@ function Chart({ points, days, unit, today }: { points: HistoryPoint[]; days: nu
   const shownX = shown ? x(toTime(shown.date)) : 0;
 
   function onPointer(event: PointerEvent<SVGSVGElement>) {
+    if (dismissed.current && event.type === "pointermove") return;
+    dismissed.current = false;
     const pointer = event.clientX - event.currentTarget.getBoundingClientRect().left;
     let nearest = 0;
     points.forEach((point, index) => {
@@ -75,6 +91,7 @@ function Chart({ points, days, unit, today }: { points: HistoryPoint[]; days: nu
   function onKeyDown(event: KeyboardEvent<SVGSVGElement>) {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     event.preventDefault();
+    dismissed.current = false;
     const step = event.key === "ArrowLeft" ? -1 : 1;
     setActive((index) => Math.min(points.length - 1, Math.max(0, (index ?? points.length - 1) + step)));
   }
@@ -87,12 +104,12 @@ function Chart({ points, days, unit, today }: { points: HistoryPoint[]; days: nu
           height={HEIGHT}
           role="img"
           tabIndex={0}
-          aria-label={`Wykres ceny z ostatnich ${days} dni. Te same liczby są w tabeli pod wykresem.`}
+          aria-label={`Wykres ceny z ostatnich ${days} dni. Użyj strzałek w lewo i w prawo. Te same liczby są w tabeli pod wykresem.`}
           className="block touch-pan-y rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
           onPointerMove={onPointer}
           onPointerDown={onPointer}
-          onPointerLeave={() => setActive(null)}
-          onFocus={(event) => { if (event.currentTarget.matches(":focus-visible")) setActive(points.length - 1); }}
+          onPointerLeave={() => { dismissed.current = false; setActive(null); }}
+          onFocus={(event) => { if (event.currentTarget.matches(":focus-visible")) { dismissed.current = false; setActive(points.length - 1); } }}
           onBlur={() => setActive(null)}
           onKeyDown={onKeyDown}
         >
@@ -111,28 +128,29 @@ function Chart({ points, days, unit, today }: { points: HistoryPoint[]; days: nu
               key={`${series.key}-${segment[0].date}`}
               fill="none"
               stroke={series.color}
-              strokeWidth={2}
+              strokeWidth={series.key === "median" ? 3 : 2}
+              strokeDasharray={series.key === "min" ? "5 4" : undefined}
               strokeLinejoin="round"
               strokeLinecap="round"
               points={segment.map((point) => `${x(toTime(point.date))},${y(point[series.key])}`).join(" ")}
             />
           ) : (
-            <circle key={`${series.key}-${segment[0].date}`} cx={x(toTime(segment[0].date))} cy={y(segment[0][series.key])} r={4} fill={series.color} />
+            <circle key={`${series.key}-${segment[0].date}`} cx={x(toTime(segment[0].date))} cy={y(segment[0][series.key])} r={series.key === "median" ? 5 : 3} fill={series.color} />
           )))}
           {shown && SERIES.map((series) => (
-            <circle key={series.key} cx={shownX} cy={y(shown[series.key])} r={5} fill={series.color} strokeWidth={2} className="stroke-white dark:stroke-zinc-900" />
+            <circle key={series.key} cx={shownX} cy={y(shown[series.key])} r={series.key === "median" ? 7 : 4} fill={series.color} strokeWidth={2} className="stroke-white dark:stroke-zinc-900" />
           ))}
         </svg>
       )}
       {shown && (
         <div
-          className="pointer-events-none absolute top-0 z-10 whitespace-nowrap rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs shadow-lg dark:border-zinc-700 dark:bg-zinc-950"
-          style={shownX > width / 2 ? { right: width - shownX + 12 } : { left: shownX + 12 }}
+          className="pointer-events-none absolute top-0 z-10 w-52 max-w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-xs shadow-lg dark:border-zinc-700 dark:bg-zinc-950"
+          style={shownX > width / 2 ? { right: `clamp(0px, ${width - shownX + 12}px, calc(100% - 13rem))` } : { left: `clamp(0px, ${shownX + 12}px, calc(100% - 13rem))` }}
         >
           <p className="font-medium text-zinc-600 dark:text-zinc-300">{dayLabel(toTime(shown.date), true)}</p>
           {SERIES.map((series) => (
             <p key={series.key} className="mt-1 flex items-center gap-2">
-              <span className="h-0.5 w-3 rounded" style={{ background: series.color }} aria-hidden="true" />
+              <span className={`w-4 shrink-0 border-t-2 ${series.key === "min" ? "border-dashed" : ""}`} style={{ borderColor: series.color }} aria-hidden="true" />
               <strong className="tabular-nums">{zl(shown[series.key])} zł{unit}</strong>
               <span className="text-zinc-500 dark:text-zinc-400">{series.label.toLocaleLowerCase("pl-PL")}</span>
             </p>
@@ -204,7 +222,7 @@ export default function PriceHistory({ strain, product, city }: { strain: string
             <>
               <div className="mb-3 inline-flex rounded-lg border border-zinc-300 p-0.5 dark:border-zinc-700" role="group" aria-label="Okres">
                 {PERIODS.map((period) => (
-                  <button key={period} type="button" aria-pressed={days === period} onClick={() => setDays(period)} className={`rounded-md px-3 py-1 text-xs font-medium ${days === period ? "bg-emerald-700 text-white" : "text-zinc-600 dark:text-zinc-300"}`}>{period} dni</button>
+                  <button key={period} type="button" aria-pressed={days === period} onClick={() => setDays(period)} className={`min-h-11 rounded-md px-4 py-2 text-sm font-medium ${days === period ? "bg-emerald-700 text-white" : "text-zinc-600 dark:text-zinc-300"}`}>{period} dni</button>
                 ))}
               </div>
               {points.length < 2 ? (
@@ -216,20 +234,20 @@ export default function PriceHistory({ strain, product, city }: { strain: string
                 </p>
               ) : (
                 <>
-                  <p className="text-sm">
-                    Ostatnio ({dayLabel(toTime(last.date), true)}) <strong>{zl(last.median)} zł{result.unit}</strong>, średnio w {days} dni <strong>{zl(average)} zł{result.unit}</strong>.
+                  <p className="text-sm [&_strong]:whitespace-nowrap">
+                    Ostatnio ({dayLabel(toTime(last.date), true)}) <strong>{zl(last.median)} zł{result.unit}</strong>, średnia z dni z odczytami <strong>{zl(average)} zł{result.unit}</strong>.
                   </p>
                   <div className="mb-2 mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-zinc-600 dark:text-zinc-300">
                     {SERIES.map((series) => (
-                      <span key={series.key} className="inline-flex items-center gap-1.5"><span className="h-0.5 w-4 rounded" style={{ background: series.color }} aria-hidden="true" />{series.label}</span>
+                      <span key={series.key} className="inline-flex items-center gap-1.5"><span className={`w-6 border-t-2 ${series.key === "min" ? "border-dashed" : ""}`} style={{ borderColor: series.color }} aria-hidden="true" />{series.label}</span>
                     ))}
                   </div>
                   <Chart key={days} points={points} days={days} unit={result.unit} today={result.today} />
                   <p className="mt-3 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
-                    Dni z odczytami: {points.length} z {days}{toTime(points[0].date) > result.today - (days - MAX_GAP_DAYS) * DAY ? `, pierwszy ${dayLabel(toTime(points[0].date), true)}` : ""}. Cena apteki liczy się do kolejnego odczytu, najwyżej {PRICE_VALID_DAYS} dni. Bez ostatnich sztuk. Przerwa w linii oznacza brak odczytów.{last.pharmacies < FEW_PHARMACIES ? ` Ostatni wynik opiera się na małej liczbie aptek (${last.pharmacies}), więc jedna zmiana ceny mocno przesuwa medianę.` : ""}
+                    Dni z odczytami: {points.length} z {days}{toTime(points[0].date) > result.today - (days - MAX_GAP_DAYS) * DAY ? `, pierwszy ${dayLabel(toTime(points[0].date), true)}` : ""}. Cena apteki liczy się do kolejnego odczytu, najwyżej {PRICE_VALID_DAYS} dni. Bez ostatnich sztuk. Linie urywają się, gdy odczyty dzieli ponad {MAX_GAP_DAYS} dni.{last.pharmacies < FEW_PHARMACIES ? ` Ostatni wynik opiera się na małej liczbie aptek (${last.pharmacies}), więc jedna zmiana ceny mocno przesuwa medianę.` : ""}
                   </p>
                   <details className="mt-3 text-xs">
-                    <summary className="cursor-pointer font-medium text-emerald-700 dark:text-emerald-400">Pokaż liczby w tabeli</summary>
+                    <summary className="min-h-9 cursor-pointer py-2 font-medium text-emerald-700 dark:text-emerald-400">Pokaż liczby w tabeli</summary>
                     <div className="mt-2 max-h-64 overflow-auto">
                       <table className="w-full text-left tabular-nums">
                         <thead className="text-zinc-500 dark:text-zinc-400"><tr><th className="py-1 pr-3 font-medium">Dzień</th><th className="py-1 pr-3 font-medium">Mediana</th><th className="py-1 pr-3 font-medium">Najniższa</th><th className="py-1 font-medium">Apteki</th></tr></thead>
