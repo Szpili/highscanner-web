@@ -88,14 +88,18 @@ export default function OffersMap({
     setLocateError("");
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        if (map !== mapRef.current) return;
         setLocating(false);
         const here: [number, number] = [pos.coords.latitude, pos.coords.longitude];
         if (meRef.current) meRef.current.setLatLng(here);
-        else meRef.current = L.circleMarker(here, { radius: 8, color: "#1d4ed8", weight: 3, fillColor: "#3b82f6", fillOpacity: 0.9 }).bindTooltip("Tu jesteś").addTo(map);
+        else meRef.current = L.circleMarker(here, { radius: 8, color: "#1d4ed8", weight: 3, fillColor: "#3b82f6", fillOpacity: 0.9 }).bindTooltip("Tu jesteś", { permanent: true, direction: "top", offset: [0, -18] }).addTo(map);
         map.setView(here, 13);
       },
       (err) => {
+        if (map !== mapRef.current) return;
         setLocating(false);
+        meRef.current?.remove();
+        meRef.current = null;
         setLocateError(err.code === err.PERMISSION_DENIED ? "Brak zgody na lokalizację. Możesz ją włączyć w ustawieniach przeglądarki." : "Nie udało się ustalić lokalizacji.");
       },
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 },
@@ -114,6 +118,8 @@ export default function OffersMap({
       const L = (await import("leaflet")).default;
       if (cancelled || !containerRef.current) return;
       leafletRef.current = L;
+      setLocating(false);
+      setLocateError("");
 
       map = L.map(containerRef.current, { scrollWheelZoom: false, zoomControl: true, attributionControl: true });
       mapRef.current = map;
@@ -134,6 +140,10 @@ export default function OffersMap({
         if (!prev || (hasPrice(o) && (!hasPrice(prev) || (o.price_per_g as number) < (prev.price_per_g as number)))) byPlace.set(key, o);
       }
 
+      const points = [...byPlace.values()].map((o) => [o.lat, o.lng] as [number, number]);
+      if (points.length) map.fitBounds(L.latLngBounds(points), { padding: [36, 36], maxZoom: 14 });
+      else map.setView([52.07, 19.48], 6); // środek Polski
+
       for (const o of byPlace.values()) {
         const cheapest = best !== null && o.price_per_g === best && !o.suspect;
         const label = hasPrice(o) ? `${Math.round(o.price_per_g as number)} zł` : "jest";
@@ -143,14 +153,12 @@ export default function OffersMap({
           iconSize: undefined,
           iconAnchor: [24, 14],
         });
-        L.marker([o.lat, o.lng], { icon, zIndexOffset: cheapest ? 1000 : 0, title: o.pharmacy || "Apteka" })
+        const marker = L.marker([o.lat, o.lng], { icon, riseOnHover: true, riseOffset: 2000, zIndexOffset: cheapest ? 1000 : 0, title: o.pharmacy || "Apteka" })
           .bindPopup(popupHtml(o, cheapest), { maxWidth: 260 })
           .addTo(map);
+        const pin = marker.getElement();
+        pin?.setAttribute("aria-label", `${o.pharmacy || "Apteka"}, ${hasPrice(o) ? price(o.price_per_g) + " zł za gram" : "brak ceny"}`);
       }
-
-      const points = [...byPlace.values()].map((o) => [o.lat, o.lng] as [number, number]);
-      if (points.length) map.fitBounds(L.latLngBounds(points), { padding: [36, 36], maxZoom: 14 });
-      else map.setView([52.07, 19.48], 6); // środek Polski
 
       const report = () => {
         const b: LatLngBounds = map!.getBounds();
@@ -179,14 +187,14 @@ export default function OffersMap({
         <div ref={containerRef} className="h-[420px] w-full bg-zinc-100 sm:h-[480px] dark:bg-zinc-900" aria-label="Mapa aptek z wynikami" role="region" />
         {!ready && <div className="absolute inset-0 flex items-center justify-center text-sm text-zinc-500">Ładuję mapę…</div>}
         {ready && (
-          <button type="button" onClick={locateMe} disabled={locating} className="absolute right-3 top-3 z-[1000] rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs font-semibold text-zinc-800 shadow-md hover:border-emerald-600 disabled:cursor-wait disabled:opacity-70">
+          <button type="button" onClick={locateMe} disabled={locating} className="absolute right-3 top-3 z-[1000] min-h-11 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-xs font-semibold text-zinc-800 shadow-md hover:border-emerald-600 disabled:cursor-wait disabled:opacity-70">
             {locating ? "Szukam…" : "◎ Moja okolica"}
           </button>
         )}
       </div>
       {locateError && <p role="alert" className="mt-2 text-xs text-rose-700 dark:text-rose-300">{locateError}</p>}
       <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
-        Przesuń lub przybliż mapę — lista poniżej pokazuje apteki z widocznego obszaru. Zielona pinezka = najtaniej, „jest” = na stanie bez zapisanej ceny, przerywana ramka = ostatnie sztuki.
+        Przybliż mapę, jeśli ceny się nakładają. Przesuń mapę — lista poniżej pokazuje apteki z widocznego obszaru. Zielona pinezka = najtaniej, „jest” = na stanie bez zapisanej ceny, przerywana ramka = ostatnie sztuki.
         {missing > 0 && ` ${missing} ${missing === 1 ? "oferta nie ma" : "ofert nie ma"} współrzędnych, więc widać ją tylko w widoku Lista.`}
       </p>
     </div>
