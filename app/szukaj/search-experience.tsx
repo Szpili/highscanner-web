@@ -78,6 +78,8 @@ function freshnessLabel(freshness: Freshness | null) {
   return `około ${days} dni temu`;
 }
 
+const PASSIVE_KEYS = new Set(["Shift", "Control", "Alt", "AltGraph", "Meta", "CapsLock", "Enter"]);
+
 export default function SearchExperience() {
   const [strains, setStrains] = useState<Strain[]>([]);
   const [freshness, setFreshness] = useState<Freshness | null>(null);
@@ -100,6 +102,18 @@ export default function SearchExperience() {
   const [reportOpen, setReportOpen] = useState(false);
   const [reportingOffer, setReportingOffer] = useState<Offer | null>(null);
   const [reportSaved, setReportSaved] = useState(false);
+  const resultsRef = useRef<HTMLElement>(null);
+  const searchOrigin = useRef<Element | null>(null);
+
+  useEffect(() => {
+    if (loading || !searchOrigin.current) return;
+    const origin = searchOrigin.current;
+    searchOrigin.current = null;
+    if (searchError || document.activeElement !== origin) return;
+    resultsRef.current?.focus({ preventScroll: true });
+    resultsRef.current?.scrollIntoView({ block: "start" });
+  }, [loading, searchError, offers, catalogItems]);
+
   const inputRef = useRef<HTMLInputElement>(null);
   // Lista / Mapa (issue #2). Lista domyślna; na mapie lista niżej = apteki z widocznego obszaru.
   const [view, setView] = useState<"list" | "map">("list");
@@ -182,12 +196,20 @@ export default function SearchExperience() {
   };
 
   function chooseStrain(value: string) {
+    searchOrigin.current = null;
     setStrainQuery(value);
     setSuggestionsOpen(false);
     setActiveSuggestion(-1);
   }
 
+  function chooseCity(value: string) {
+    searchOrigin.current = null;
+    setCity(value);
+  }
+
   function onStrainKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    // Sam modyfikator albo ponowny Enter w trakcie ładowania to nie edycja: fokus nadal ma przejść do wyników.
+    if (!PASSIVE_KEYS.has(event.key)) searchOrigin.current = null;
     if (event.key === "ArrowDown" && matches.length) {
       event.preventDefault();
       setSuggestionsOpen(true);
@@ -229,6 +251,7 @@ export default function SearchExperience() {
 
   async function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (loading) return;
     setSuggestionsOpen(false);
     const q = strainQuery.trim();
     const searchCity = city.trim();
@@ -237,6 +260,7 @@ export default function SearchExperience() {
       inputRef.current?.focus();
       return;
     }
+    searchOrigin.current = document.activeElement;
     await runSearch(q, searchCity, strains);
   }
 
@@ -373,7 +397,7 @@ export default function SearchExperience() {
   const viewToggle = (
     <div className="mb-4 inline-flex rounded-xl border border-zinc-300 p-1 dark:border-zinc-700" role="group" aria-label="Widok wyników">
       {(["list", "map"] as const).map((mode) => (
-        <button key={mode} type="button" aria-pressed={view === mode} onClick={() => changeView(mode)} className={`rounded-lg px-4 py-1.5 text-sm font-medium transition ${view === mode ? "bg-emerald-700 text-white" : "text-zinc-600 hover:text-emerald-800 dark:text-zinc-300 dark:hover:text-emerald-300"}`}>
+        <button key={mode} type="button" aria-pressed={view === mode} onClick={() => changeView(mode)} className={`min-h-11 rounded-lg px-4 py-1.5 text-sm font-medium transition ${view === mode ? "bg-emerald-700 text-white" : "text-zinc-600 hover:text-emerald-800 dark:text-zinc-300 dark:hover:text-emerald-300"}`}>
           {mode === "list" ? "Lista" : "Mapa"}
         </button>
       ))}
@@ -382,18 +406,17 @@ export default function SearchExperience() {
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-      <section className="rounded-2xl border border-zinc-200 bg-white p-5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 sm:p-7" aria-labelledby="search-heading">
+      <section className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-800 dark:bg-zinc-900 sm:p-7" aria-labelledby="search-heading">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-400">Krok 1 z 1</p>
-            <h2 id="search-heading" className="mt-2 text-xl font-semibold tracking-tight sm:text-2xl">Ustaw wyszukiwanie</h2>
+            <h2 id="search-heading" className="text-xl font-semibold tracking-tight sm:text-2xl">Ustaw wyszukiwanie</h2>
           </div>
           <span className="hidden rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200 sm:inline-flex">{strains.length || "…"} odmian</span>
         </div>
 
-        <form className="mt-6 space-y-5" onSubmit={submitSearch}>
+        <form className="mt-4 space-y-4 sm:mt-6 sm:space-y-5" onChange={() => { searchOrigin.current = null; }} onSubmit={submitSearch}>
           <div className="relative">
-            <label htmlFor="strain" className="mb-2 block text-sm font-medium">Odmiana, marka albo produkt <span className="font-normal text-zinc-500">(opcjonalnie przy mieście)</span></label>
+            <label htmlFor="strain" className="mb-2 block text-sm font-medium">Odmiana, marka albo produkt <span className="font-normal text-zinc-500 dark:text-zinc-400">(opcjonalnie przy mieście)</span></label>
             <input
               ref={inputRef}
               id="strain"
@@ -401,7 +424,7 @@ export default function SearchExperience() {
               role="combobox"
               aria-autocomplete="list"
               aria-expanded={suggestionsOpen && matches.length > 0}
-              aria-controls="strain-options"
+              aria-controls={suggestionsOpen && matches.length ? "strain-options" : undefined}
               aria-activedescendant={suggestionsOpen && activeSuggestion >= 0 && matches[activeSuggestion] ? `strain-option-${activeSuggestion}` : undefined}
               autoComplete="off"
               value={strainQuery}
@@ -409,11 +432,10 @@ export default function SearchExperience() {
               onBlur={() => window.setTimeout(() => setSuggestionsOpen(false), 120)}
               onChange={(event) => { setStrainQuery(event.target.value); setSuggestionsOpen(true); setActiveSuggestion(-1); setSearchError(""); }}
               onKeyDown={onStrainKeyDown}
-              placeholder={loadingCatalog ? "Ładowanie katalogu…" : "np. MAC 1, Four 20 Pharma MAC-1, Tilray 18"}
+              placeholder={loadingCatalog ? "Ładowanie katalogu…" : "np. MAC 1, Tilray 18"}
               disabled={loadingCatalog || Boolean(catalogError)}
-              className="w-full rounded-xl border border-zinc-300 bg-white px-4 py-3.5 pr-11 text-base outline-none transition focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10 disabled:opacity-60 dark:border-zinc-700 dark:bg-zinc-950"
+              className="w-full rounded-xl border border-zinc-500 bg-white px-4 py-3.5 text-base placeholder:text-zinc-600 dark:placeholder:text-zinc-400 outline-none transition focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10 disabled:opacity-60 dark:border-zinc-400 dark:bg-zinc-950"
             />
-            <span className="pointer-events-none absolute right-4 top-[42px] text-zinc-400" aria-hidden="true">⌕</span>
             {suggestionsOpen && matches.length > 0 && (
               <div id="strain-options" role="listbox" className="absolute z-20 mt-2 max-h-72 w-full overflow-auto rounded-xl border border-zinc-200 bg-white p-1 shadow-xl dark:border-zinc-700 dark:bg-zinc-900">
                 {matches.map((item, index) => (
@@ -435,14 +457,14 @@ export default function SearchExperience() {
                 ))}
               </div>
             )}
-            {loadingCatalog && <p className="mt-2 text-xs text-zinc-500">Pobieram katalog odmian…</p>}
+            {loadingCatalog && <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">Pobieram katalog odmian…</p>}
             {catalogError && <p role="alert" className="mt-2 text-sm text-rose-700 dark:text-rose-300">{catalogError}</p>}
           </div>
 
           <div>
             <div className="mb-2 flex items-baseline justify-between gap-3">
-              <label htmlFor="city" className="block text-sm font-medium">Miasto <span className="font-normal text-zinc-500">(opcjonalnie)</span></label>
-              {city && <button type="button" onClick={() => setCity("")} className="text-xs font-medium text-emerald-700 underline underline-offset-2 hover:text-emerald-800 dark:text-emerald-400">Wyczyść · cała Polska</button>}
+              <label htmlFor="city" className="block text-sm font-medium">Miasto <span className="font-normal text-zinc-500 dark:text-zinc-400">(opcjonalnie)</span></label>
+              {city && <button type="button" onClick={() => chooseCity("")} className="text-xs font-medium text-emerald-700 underline underline-offset-2 hover:text-emerald-800 dark:text-emerald-400">Wyczyść · cała Polska</button>}
             </div>
             <input
               id="city"
@@ -452,14 +474,14 @@ export default function SearchExperience() {
               onChange={(event) => setCity(event.target.value)}
               placeholder="np. Warszawa"
               autoComplete="address-level2"
-              className="w-full rounded-xl border border-zinc-300 bg-white px-4 py-3.5 text-base outline-none transition focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10 dark:border-zinc-700 dark:bg-zinc-950"
+              className="w-full rounded-xl border border-zinc-500 bg-white px-4 py-3.5 text-base placeholder:text-zinc-600 dark:placeholder:text-zinc-400 outline-none transition focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10 dark:border-zinc-400 dark:bg-zinc-950"
             />
             <datalist id="popular-cities">
               {POPULAR_CITIES.map((name) => <option key={name} value={name} />)}
             </datalist>
             <div className="mt-3 flex flex-wrap gap-2" aria-label="Popularne miasta">
               {["Warszawa", "Kraków", "Wrocław", "Gdańsk", "Poznań"].map((name) => (
-                <button key={name} type="button" onClick={() => setCity(name)} className={`rounded-full border px-3 py-1.5 text-xs transition ${city === name ? "border-emerald-600 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200" : "border-zinc-200 text-zinc-600 hover:border-emerald-400 dark:border-zinc-700 dark:text-zinc-300"}`}>
+                <button key={name} type="button" aria-pressed={city === name} onClick={() => chooseCity(name)} className={`min-h-9 rounded-full border px-3 py-1.5 text-xs transition ${city === name ? "border-emerald-600 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200" : "border-zinc-200 text-zinc-600 hover:border-emerald-400 dark:border-zinc-700 dark:text-zinc-300"}`}>
                   {name}
                 </button>
               ))}
@@ -471,8 +493,9 @@ export default function SearchExperience() {
 
           <button
             type="submit"
-            disabled={loading || loadingCatalog || Boolean(catalogError)}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 py-3.5 text-base font-semibold text-white shadow-sm transition hover:bg-emerald-800 focus:outline-none focus:ring-4 focus:ring-emerald-600/25 disabled:cursor-wait disabled:opacity-60"
+            disabled={loadingCatalog || Boolean(catalogError)}
+            aria-disabled={loading || loadingCatalog || Boolean(catalogError)}
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-5 py-3.5 text-base font-semibold text-white shadow-sm transition hover:bg-emerald-800 focus:outline-none focus:ring-4 focus:ring-emerald-600/25 aria-disabled:cursor-wait aria-disabled:opacity-70"
           >
             {loading ? <><span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true" /> Szukam ofert…</> : <>Pokaż obserwowane oferty <span aria-hidden="true">→</span></>}
           </button>
@@ -484,7 +507,7 @@ export default function SearchExperience() {
         </p>
       </section>
 
-      <section aria-live="polite" aria-busy={loading} className="min-w-0">
+      <section ref={resultsRef} tabIndex={-1} aria-label="Wyniki wyszukiwania" aria-live="polite" aria-busy={loading} className="min-w-0">
         <div className={`mb-4 rounded-xl border px-4 py-3 text-sm leading-relaxed ${freshnessIsHealthy ? "border-emerald-200 bg-emerald-50/70 text-emerald-950 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100" : "border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100"}`}>
           <p className="font-semibold">{freshnessIsHealthy ? "Zbieranie danych działa" : freshness ? "Dane mogą być opóźnione" : "Sprawdź datę obserwacji"}</p>
           <p className="mt-1 text-xs opacity-85">
@@ -503,7 +526,7 @@ export default function SearchExperience() {
         {!loading && offers === null && catalogItems !== null && catalogFor && (
           <div>
             <div className="mb-4">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-500">Produkty dla</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-500 dark:text-zinc-400">Produkty dla</p>
               <h2 className="mt-1 text-xl font-semibold tracking-tight">{catalogFor.q || "Wszystko"}</h2>
               <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{catalogFor.city || "Cała Polska"} · {catalogItems.length} {catalogItems.length === 1 ? "produkt" : "pozycji"} · najtaniej najpierw</p>
             </div>
@@ -537,7 +560,7 @@ export default function SearchExperience() {
                                 <button type="button" onClick={() => item && openProduct(item, catalogFor.city)} className="min-w-0 text-left">
                                   <span className="block text-base font-semibold">{offer.pharmacy || "Apteka"}</span>
                                   {offer.address && <span className="block text-sm text-zinc-600 dark:text-zinc-400">{offer.address}</span>}
-                                  <span className="mt-1 block text-xs text-zinc-500">{offer.product}{offer.availability ? ` · ${offer.availability}` : ""}</span>
+                                  <span className="mt-1 block text-xs text-zinc-500 dark:text-zinc-400">{offer.product}{offer.availability ? ` · ${offer.availability}` : ""}</span>
                                 </button>
                                 <span className="flex shrink-0 flex-col items-end gap-2">
                                   <span className="text-lg font-semibold text-emerald-800 dark:text-emerald-300">{typeof offer.price_per_g === "number" ? `${price(offer.price_per_g)} zł` : "—"}</span>
@@ -559,11 +582,11 @@ export default function SearchExperience() {
                       <span className="min-w-0">
                         {item.strain && <span className="block text-base font-semibold">{item.strain}</span>}
                         <span className={item.strain ? "block text-sm text-zinc-600 dark:text-zinc-400" : "block text-base font-semibold"}>{item.product}</span>
-                        <span className="mt-1 block text-xs text-zinc-500">{item.pharmacies} {item.pharmacies === 1 ? "apteka" : "aptek"}{item.limited ? " · tylko ostatnie sztuki" : ""}</span>
+                        <span className="mt-1 block text-xs text-zinc-500 dark:text-zinc-400">{item.pharmacies} {item.pharmacies === 1 ? "apteka" : "aptek"}{item.limited ? " · tylko ostatnie sztuki" : ""}</span>
                       </span>
                       <span className="shrink-0 text-right">
                         <span className="block text-lg font-semibold text-emerald-800 dark:text-emerald-300">{item.min_per_g !== null ? `od ${price(item.min_per_g)} zł` : "—"}</span>
-                        <span className="block text-xs text-zinc-500">za gram</span>
+                        <span className="block text-xs text-zinc-500 dark:text-zinc-400">za gram</span>
                       </span>
                     </button>
                   </li>
@@ -577,7 +600,7 @@ export default function SearchExperience() {
 
         {!loading && offers === null && catalogItems === null && (
           <div className="flex min-h-64 flex-col justify-center rounded-2xl border border-dashed border-zinc-300 bg-zinc-50/70 p-7 dark:border-zinc-700 dark:bg-zinc-900/40 sm:p-9">
-            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-500">Wyniki wyszukiwania</span>
+            <span className="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-500 dark:text-zinc-400">Wyniki wyszukiwania</span>
             <h2 className="mt-3 text-2xl font-semibold tracking-tight">Wpisz odmianę, markę albo samo miasto</h2>
             <p className="mt-3 max-w-md text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">Wpisy mogą być nieaktualne — przed wyjazdem zadzwoń do apteki.</p>
           </div>
@@ -588,11 +611,12 @@ export default function SearchExperience() {
             <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
               <div>
                 {catalogItems !== null && catalogItems.length > 1 && <button type="button" onClick={() => { requestId.current++; setOffers(null); setSearchedFor(null); setRefreshingResults(false); urlRef.current = { q: urlRef.current.q, miasto: urlRef.current.miasto }; writeUrl(viewRef.current); }} className="mb-2 text-xs font-medium text-emerald-700 underline underline-offset-2 dark:text-emerald-400">← wróć do listy produktów</button>}
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-500">Wyniki dla</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-zinc-500 dark:text-zinc-400">Wyniki dla</p>
                 <h2 className="mt-1 text-xl font-semibold tracking-tight">{searchedFor.strain}</h2>
                 <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{searchedFor.city || "Cała Polska"}</p>
                 {budcareLink && (
                   <a href={budcareLink} target="_blank" rel="noopener sponsored" className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-emerald-700 underline underline-offset-2 hover:text-emerald-800 dark:text-emerald-400">
+                    <span className="rounded bg-zinc-100 px-2 py-1 text-xs text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">Reklama</span>
                     Opis odmiany na BudCare ↗
                   </a>
                 )}
@@ -670,9 +694,9 @@ export default function SearchExperience() {
                           {offer.hours && offer.hours !== offer.pharmacy && <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">Godziny: {offer.hours}</p>}
                           {offer.suspect && <p className="mt-3 text-xs font-medium text-amber-800 dark:text-amber-300">Cena odbiega od pozostałych obserwacji — potwierdź ją w aptece.</p>}
                         </div>
-                        <div className="flex items-center justify-between gap-4 border-t border-zinc-100 pt-4 sm:min-w-36 sm:flex-col sm:items-end sm:border-0 sm:pt-0">
+                        <div className="flex items-center justify-between gap-4 border-t border-zinc-100 pt-4 dark:border-zinc-800 sm:min-w-36 sm:flex-col sm:items-end sm:border-0 sm:pt-0">
                           <div className="text-right">
-                            <p className="text-2xl font-semibold tracking-tight text-emerald-800 dark:text-emerald-300">{typeof offer.price_per_g !== "number" || !Number.isFinite(offer.price_per_g) ? "—" : `${price(offer.price_per_g)} zł`}</p>
+                            <p className="text-2xl font-semibold tabular-nums tracking-tight text-emerald-800 dark:text-emerald-300">{typeof offer.price_per_g !== "number" || !Number.isFinite(offer.price_per_g) ? "—" : `${price(offer.price_per_g)} zł`}</p>
                             <p className="text-xs text-zinc-500 dark:text-zinc-400">{typeof offer.price_per_g !== "number" || !Number.isFinite(offer.price_per_g) ? "cena do potwierdzenia" : "za gram · obserwacja"}</p>
                           </div>
                           {offer.phone && <a href={`tel:${offer.phone.replace(/[^\d+]/g, "")}`} className="inline-flex shrink-0 items-center justify-center rounded-lg border border-zinc-300 px-3 py-2 text-sm font-medium hover:border-emerald-600 hover:text-emerald-800 dark:border-zinc-700 dark:hover:text-emerald-300">Zadzwoń</a>}

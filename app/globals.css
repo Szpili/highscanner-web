@@ -45,3 +45,33 @@ body {
 .hs-pop-stock { color: #047857; font-size: 12px; font-weight: 600; }
 .hs-pop-links { display: flex; gap: 12px; margin-top: 6px; }
 .hs-pop-links a { color: #047857; font-weight: 600; }
+
+/* Keep keyboard targets clear of the sticky header and mobile action bar. */
+html {
+  scroll-padding-block: 6rem 5rem;
+}
+
+html:has(#search-heading) {
+  scroll-padding-block: 4.5rem 1rem;
+}
+
+:is(a, button, input, summary, [role="button"]):focus-visible {
+  outline: 3px solid var(--color-emerald-700);
+  outline-offset: 2px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :is(a, button, input, summary, [role="button"]):focus-visible {
+    outline-color: var(--color-emerald-400);
+  }
+}
+
+.leaflet-container .hs-pin-wrap:focus-visible {
+  z-index: 10000 !important;
+  outline: none;
+}
+
+.hs-pin-wrap:focus-visible .hs-pin {
+  outline: 3px solid #18181b;
+  box-shadow: 0 0 0 5px white;
+}
