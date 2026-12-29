@@ -7,7 +7,7 @@ export function premiumMode() {
       : "off";
   return "live";
 }
-// Cena dla pacjenta, brutto: 9,99 zł netto + 23% VAT. Musi się zgadzać z ceną w backendzie.
-export const fee = 12.29;
+// Cena końcowa dla pacjenta. Zmieniasz tylko tutaj i w backendzie, kwoty muszą się zgadzać.
+export const fee = 9.99;
 // Ten sam numer co w „Wesprzyj" na stronie głównej. Pusta zmienna = „Płatność jeszcze nieczynna".
 export const blikPhone = () => (process.env.PREMIUM_BLIK_PHONE ?? "606 493 220").trim();
