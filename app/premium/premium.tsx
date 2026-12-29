@@ -515,8 +515,8 @@ export default function Premium({
               <label>
                 <input type="checkbox" name="recording" />
                 <span>
-                  Nieobowiązkowo: zgadzam się na nagrywanie rozmów z aptekami w
-                  mojej sprawie, żeby ulepszać bota. Słychać w nich nazwę leku
+                  Nieobowiązkowo: zgadzam się na zachowanie nagrań rozmów z
+                  aptekami w mojej sprawie, żeby ulepszać bota. Słychać w nich nazwę leku
                   oraz imię lub hasło. Nagrania usuwamy po 30 dniach.
                 </span>
               </label>

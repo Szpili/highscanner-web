@@ -83,12 +83,12 @@ export function terms(seller: string): Section[] {
       items: [
         `Administratorem Twoich danych jest ${seller}. W sprawach danych pisz na ${mail}.`,
         "Przetwarzamy dane z formularza (odmiana, miasto, ilość, limit ceny, imię lub hasło, kontakt), wyniki rozmów, dane z przelewu i adres IP. Nazwa leku i informacja o recepcie to dane o zdrowiu.",
-        "Dane przetwarzamy, żeby wykonać umowę (art. 6 ust. 1 lit. b RODO), a dane o zdrowiu tylko za Twoją wyraźną zgodą (art. 9 ust. 2 lit. a RODO). Na nagrywanie rozmów potrzebujemy osobnej, dobrowolnej zgody. Dane z przelewu przechowujemy, bo wymagają tego przepisy podatkowe (art. 6 ust. 1 lit. c RODO). Adres IP służy do ochrony przed nadużyciami, a dane zlecenia do obsługi reklamacji i roszczeń (art. 6 ust. 1 lit. f RODO).",
+        "Dane przetwarzamy, żeby wykonać umowę (art. 6 ust. 1 lit. b RODO), a dane o zdrowiu tylko za Twoją wyraźną zgodą (art. 9 ust. 2 lit. a RODO). Na zachowanie nagrań rozmów potrzebujemy osobnej, dobrowolnej zgody. Dane z przelewu przechowujemy, bo wymagają tego przepisy podatkowe (art. 6 ust. 1 lit. c RODO). Adres IP służy do ochrony przed nadużyciami, a dane zlecenia do obsługi reklamacji i roszczeń (art. 6 ust. 1 lit. f RODO).",
         `Zgodę możesz wycofać w każdej chwili, klikając „Anuluj zlecenie” albo pisząc na ${mail}. Przestaniemy wtedy dzwonić i rozliczymy się jak przy anulowaniu. Wycofanie zgody nie wpływa na to, co zrobiliśmy wcześniej.`,
         "Aptece podajemy nazwę leku i ilość, a gdy prosisz o odłożenie, także imię lub hasło i informację, że masz receptę. Nie podajemy Twojego kontaktu.",
         "Dane mogą też otrzymać firmy, które pomagają nam działać: dostawca hostingu strony (Vercel, USA), operator telefoniczny i bank. Dane przekazywane do USA są chronione standardowymi klauzulami umownymi albo decyzją Komisji Europejskiej o odpowiednim poziomie ochrony.",
-        "Rozmowy z aptekami w Twojej sprawie nagrywamy tylko wtedy, gdy zaznaczysz na to osobną zgodę w formularzu. Nagrania służą do ulepszania bota. Słychać w nich nazwę leku i ilość, a przy odłożeniu także imię lub hasło. Bez tej zgody usługa działa tak samo i kosztuje tyle samo.",
-        `Nagranie usuwamy najpóźniej 30 dni po rozmowie. Zgodę na nagrywanie możesz wycofać w każdej chwili, pisząc na ${mail} i podając kod zlecenia. Usuniemy wtedy nagrania, a zlecenie wykonamy bez nich.`,
+        "W każdej rozmowie dźwięk jest zapisywany tymczasowo, żeby bot mógł zrozumieć rozmówcę. Usuwamy go po rozmowie, najpóźniej w ciągu doby. Dłużej zachowujemy nagranie tylko wtedy, gdy zaznaczysz na to osobną zgodę w formularzu. Zachowane nagrania służą do ulepszania bota. Słychać w nich nazwę leku i ilość, a przy odłożeniu także imię lub hasło. Bez tej zgody usługa działa tak samo i kosztuje tyle samo.",
+        `Zachowane nagranie usuwamy najpóźniej 30 dni po rozmowie. Zgodę na jego zachowanie możesz wycofać w każdej chwili, pisząc na ${mail} i podając kod zlecenia. Usuniemy wtedy nagrania, a zlecenie wykonamy bez nich.`,
         "Zapisujemy wynik każdej rozmowy. Informację o dostępności i cenie leku w aptece pokazujemy też innym użytkownikom przez 48 godzin, bez żadnych danych o Tobie.",
         "Imię lub hasło i kontakt usuwamy 7 dni po zamknięciu zlecenia, a pozostałe dane zlecenia po 30 dniach. Nieopłacone zlecenia usuwamy po 30 dniach od złożenia. Dane potrzebne do rozpatrzenia trwającej reklamacji trzymamy do jej zakończenia. Dane z przelewu przechowujemy przez 5 lat od końca roku, w którym minął termin zapłaty podatku.",
         "Masz prawo do dostępu do danych, ich poprawienia, usunięcia, ograniczenia przetwarzania i przeniesienia oraz do sprzeciwu. Możesz też złożyć skargę do Prezesa Urzędu Ochrony Danych Osobowych.",
@@ -98,9 +98,9 @@ export function terms(seller: string): Section[] {
     {
       title: "Informacja dla aptek o nagrywaniu",
       items: [
-        "Bot mówi na początku rozmowy, że jest automatem, a jeśli nagrywa, mówi także o nagrywaniu i jego celu. Rozmówca może się nie zgodzić, na przykład mówiąc „bez nagrywania”. Wtedy kasujemy nagranie, a rozmowa toczy się dalej.",
-        `Administratorem nagrania jest ${seller}. Nagrywamy głos i treść rozmowy, żeby ulepszać rozpoznawanie mowy i odpowiedzi bota. To nasz prawnie uzasadniony interes (art. 6 ust. 1 lit. f RODO). Nie rozpoznajemy osób po głosie i nie publikujemy nagrań.`,
-        "Nagranie usuwamy najpóźniej 30 dni po rozmowie. Dostęp mamy do niego tylko my i firmy, które przechowują lub przetwarzają je na nasze zlecenie.",
+        "Bot mówi na początku rozmowy, że jest automatem, a jeśli nagranie ma zostać zachowane, mówi także o tym i o celu. Rozmówca może się nie zgodzić, na przykład mówiąc „bez nagrywania”. Rozmowa toczy się wtedy dalej, a nagranie kasujemy po niej, najpóźniej w ciągu doby.",
+        `Administratorem nagrania jest ${seller}. W każdej rozmowie dźwięk jest zapisywany tymczasowo, żeby bot mógł zrozumieć rozmówcę, i usuwany po niej, najpóźniej w ciągu doby. Zapowiedziane nagrania zachowujemy dłużej, żeby ulepszać rozpoznawanie mowy i odpowiedzi bota. To nasz prawnie uzasadniony interes (art. 6 ust. 1 lit. f RODO). Nie rozpoznajemy osób po głosie i nie publikujemy nagrań.`,
+        "Zachowane nagranie usuwamy najpóźniej 30 dni po rozmowie. Dostęp mamy do niego tylko my i firmy, które przechowują lub przetwarzają je na nasze zlecenie.",
         `Rozmówca może sprzeciwić się nagraniu także później oraz żądać dostępu do niego, usunięcia albo ograniczenia przetwarzania. Wystarczy napisać na ${mail} i podać nazwę apteki oraz datę rozmowy. Może też złożyć skargę do Prezesa Urzędu Ochrony Danych Osobowych.`,
       ],
     },
