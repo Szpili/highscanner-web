@@ -90,7 +90,7 @@ function freshnessLabel(freshness: Freshness | null) {
 
 const PASSIVE_KEYS = new Set(["Shift", "Control", "Alt", "AltGraph", "Meta", "CapsLock", "Enter"]);
 
-export default function SearchExperience() {
+export default function SearchExperience({premium}: {premium:boolean}) {
   const [strains, setStrains] = useState<Strain[]>([]);
   const [freshness, setFreshness] = useState<Freshness | null>(null);
   const [strainQuery, setStrainQuery] = useState("");
@@ -618,6 +618,7 @@ export default function SearchExperience() {
 
         {!loading && offers !== null && searchedFor && (
           <div>
+            {premium && searchedFor.city && (searchedFor.product ? searchedFor.productStrain : searchedFor.strain) && <a className="mb-5 flex flex-wrap justify-between gap-2 rounded-xl border border-emerald-700 p-4 text-emerald-800 dark:text-emerald-300" href={"/premium#"+new URLSearchParams({strain:searchedFor.productStrain || searchedFor.strain, city:searchedFor.city})}><span>Premium · Do 5 aptek</span><strong>Sprawdź telefonicznie →</strong></a>}
             <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
               <div>
                 {catalogItems !== null && catalogItems.length > 1 && <button type="button" onClick={() => { requestId.current++; setOffers(null); setSearchedFor(null); setRefreshingResults(false); urlRef.current = { q: urlRef.current.q, miasto: urlRef.current.miasto }; writeUrl(viewRef.current); }} className="mb-2 text-xs font-medium text-emerald-700 underline underline-offset-2 dark:text-emerald-400">← wróć do listy produktów</button>}

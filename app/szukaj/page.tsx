@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { premiumMode } from "../premium/config";
 import SearchExperience from "./search-experience";
 
 export const metadata: Metadata = {
@@ -41,7 +42,7 @@ export default function SearchPage() {
           </p>
         </div>
 
-        <SearchExperience />
+        <SearchExperience premium={premiumMode() !== "off"} />
       </main>
 
       <footer className="border-t border-zinc-200 dark:border-zinc-800">
