@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
-import { blikPhone, premiumMode } from "./config";
+import { blikPhone, premiumMode, seller } from "./config";
+import { termsText } from "./regulamin";
 import Premium from "./premium";
 import "./premium.css";
 
@@ -16,6 +17,7 @@ export default async function Page() {
   return (
     <Premium
       demo={mode === "demo"}
+      terms={termsText(seller())}
       blikPhone={mode === "live" ? blikPhone() : ""}
     />
   );

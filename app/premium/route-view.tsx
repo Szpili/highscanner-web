@@ -26,6 +26,7 @@ export type Order = {
   calls: Stop[];
   calling?: { pharmacy: string; address: string; since: string } | null;
   next_call_from?: string;
+  created_at?: string;
   max_calls: number;
 };
 export const money = (n: number) =>

@@ -39,9 +39,9 @@ function Refund({ code, cancelled }: { code: string; cancelled?: boolean }) {
   return (
     <p>
       {cancelled
-        ? "Jeśli zlecenie było opłacone, zwrócimy całą kwotę."
-        : "Żadna apteka nie odebrała, więc zwrócimy całą kwotę."}{" "}
-      Napisz na <a href="mailto:kontakt@highscanner.pl">kontakt@highscanner.pl</a>{" "}
+        ? "Jeśli zlecenie było opłacone, zwrócimy całą kwotę w ciągu 14 dni."
+        : "Żadna apteka nie odebrała, więc zwrócimy całą kwotę w ciągu 14 dni."}{" "}
+      Jeśli zwrot nie dotrze, napisz na <a href="mailto:kontakt@highscanner.pl">kontakt@highscanner.pl</a>{" "}
       i podaj kod {code}.
     </p>
   );
@@ -49,8 +49,10 @@ function Refund({ code, cancelled }: { code: string; cancelled?: boolean }) {
 export default function Premium({
   demo,
   blikPhone,
+  terms,
 }: {
   demo: boolean;
+  terms: string;
   blikPhone?: string;
 }) {
   const [scene, setScene] = useState("Start"),
@@ -139,7 +141,7 @@ export default function Premium({
           : "",
     );
     window.scrollTo(0, 0);
-    requestAnimationFrame(() => document.querySelector("main")?.focus());
+    requestAnimationFrame(() => document.querySelector("main")?.focus({ preventScroll: true }));
   }
   return (
     <div className="premium">
@@ -195,6 +197,32 @@ export default function Premium({
                   zlecenie.
                 </p>
               )}
+              <button
+                className="cancel"
+                onClick={() => {
+                  const text = [
+                    "POTWIERDZENIE UMOWY: HighScanner Premium",
+                    `Kod zlecenia: ${order.pay_code}`,
+                    ...(order.created_at
+                      ? [`Zawarto: ${new Date(order.created_at).toLocaleString("pl-PL", { timeZone: "Europe/Warsaw" })}`]
+                      : []),
+                    `Zamówienie: telefony do najwyżej 5 aptek, ${order.strain}, ${order.city}, ${order.grams} g${order.reserve ? ", z prośbą o odłożenie" : ""}`,
+                    `Cena: ${money(order.price_pln)}`,
+                    "Oświadczenia: akceptacja regulaminu, zgoda na przetwarzanie danych o leku i telefony do aptek, żądanie rozpoczęcia usługi przed upływem 14 dni oraz przyjęcie do wiadomości utraty prawa odstąpienia po jej pełnym wykonaniu.",
+                    "",
+                    terms,
+                  ].join("\n");
+                  const a = document.createElement("a");
+                  a.href = URL.createObjectURL(
+                    new Blob(["\ufeff" + text], { type: "text/plain;charset=utf-8" }),
+                  );
+                  a.download = `HighScanner-${order.pay_code}.txt`;
+                  a.click();
+                  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+                }}
+              >
+                Pobierz potwierdzenie i regulamin
+              </button>
               {!finished && (
                 <button
                   className="cancel"
@@ -204,7 +232,7 @@ export default function Premium({
                       !confirm(
                         order.status === "oplacone"
                           ? order.calls.length || order.calling
-                            ? "Anulować zlecenie? Zaczęliśmy już dzwonić, więc anulowanie nie daje zwrotu."
+                            ? `Anulować zlecenie? Zaczęliśmy już dzwonić. Potrącimy ${money(fee / 5)} za każdą rozmowę, którą apteka odebrała, a resztę zwrócimy.`
                             : "Anulować zlecenie? Zwrócimy całą kwotę, jeśli nie zaczęliśmy dzwonić."
                           : "Anulować zlecenie?",
                       )
@@ -305,7 +333,16 @@ export default function Premium({
             ) : order.status === "anulowane" ? (
               <section className="panel">
                 <h2>Nie będzie kolejnych telefonów.</h2>
-                {!order.calls.length && <Refund code={order.pay_code} cancelled />}
+                {order.calls.some((c) => c.answered) ? (
+                  <p>
+                    Jeśli zlecenie było opłacone, potrącimy {money(fee / 5)} za
+                    każdą odebraną rozmowę, a resztę zwrócimy w ciągu 14 dni.
+                    Pytania? <a href="mailto:kontakt@highscanner.pl">kontakt@highscanner.pl</a>,
+                    kod {order.pay_code}.
+                  </p>
+                ) : (
+                  <Refund code={order.pay_code} cancelled />
+                )}
                 <a href="/szukaj">Wróć do wyszukiwarki →</a>
               </section>
             ) : (
@@ -345,6 +382,7 @@ export default function Premium({
                   contact: val("contact") || undefined,
                   has_prescription: f.has("rx"),
                   consent: f.has("consent"),
+                  recording_consent: f.has("recording"),
                 };
                 if (
                   !data.strain ||
@@ -374,6 +412,7 @@ export default function Premium({
                     city: data.city,
                     grams: data.grams,
                     reserve,
+                    created_at: new Date().toISOString(),
                     ...result,
                     calls: [],
                     max_calls: 5,
@@ -463,15 +502,44 @@ export default function Premium({
               </label>
               <label>
                 <input type="checkbox" name="rx" required />
-                Mam ważną receptę.
+                Mam ukończone 18 lat i ważną receptę na ten lek.
               </label>
               <label>
                 <input type="checkbox" name="consent" required />
-                Zgadzam się na telefon w moim imieniu i podanie aptece imienia
-                lub hasła.
+                <span>
+                  Zgadzam się, żeby HighScanner przetwarzał dane o moim leku i
+                  zadzwonił do aptek w moim imieniu, podając im nazwę leku,
+                  ilość oraz imię lub hasło. Zgodę mogę wycofać w każdej chwili.
+                </span>
+              </label>
+              <label>
+                <input type="checkbox" name="recording" />
+                <span>
+                  Nieobowiązkowo: zgadzam się na zachowanie nagrań rozmów z
+                  aptekami w mojej sprawie, żeby ulepszać bota. Słychać w nich nazwę leku
+                  oraz imię lub hasło. Nagrania usuwamy po 30 dniach.
+                </span>
+              </label>
+              <label>
+                <input type="checkbox" name="start" required />
+                <span>
+                  Chcę, żeby telefony ruszyły przed upływem 14 dni na
+                  odstąpienie od umowy. Wiem, że po wykonaniu całej usługi
+                  stracę prawo do odstąpienia.
+                </span>
+              </label>
+              <label>
+                <input type="checkbox" name="terms" required />
+                <span>
+                  Akceptuję{" "}
+                  <a href="/regulamin-premium" target="_blank">
+                    regulamin
+                  </a>
+                  . Są w nim też zasady przetwarzania danych.
+                </span>
               </label>
               <button className="cta" disabled={busy}>
-                Zlecam telefony · {money(fee)}
+                Zamawiam z obowiązkiem zapłaty · {money(fee)}
               </button>
             </form>
           </div>
@@ -492,7 +560,11 @@ export default function Premium({
                 <button className="cta" onClick={() => go("Formularz")}>
                   Zleć telefony · {money(fee)} →
                 </button>
-                <p>Płacisz za telefony. Wyszukiwarka cen pozostaje darmowa.</p>
+                <p>
+                  Płacisz za telefony. W dodatku dostajesz 30 dni wglądu w ceny
+                  i dostępność z innych rozmów z aptekami. Wyszukiwarka cen
+                  pozostaje darmowa.
+                </p>
               </div>
               <RouteView o={sample("Odłożone")} example />
             </div>
@@ -523,8 +595,10 @@ export default function Premium({
             <details>
               <summary>Kiedy dostanę zwrot?</summary>Całą kwotę zwracamy, gdy
               zlecenie zostanie anulowane przed pierwszym telefonem albo gdy
-              żadna apteka nie odbierze. Jeśli apteki odbiorą, ale nie będą
-              miały leku, zwrotu nie ma, bo telefony zostały wykonane.
+              żadna apteka nie odbierze. Gdy anulujesz w trakcie dzwonienia,
+              potrącamy {money(fee / 5)} za każdą odebraną rozmowę. Jeśli apteki odbiorą, ale nie będą
+              miały leku, zwrotu nie ma, bo telefony zostały wykonane.{" "}
+              <a href="/regulamin-premium">Regulamin</a>
             </details>
           </>
         )}

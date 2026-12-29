@@ -166,6 +166,11 @@
   & .cancel {
     font-size: 14px;
   }
+  & .order > div > .cancel {
+    display: block;
+    margin-top: 10px;
+    text-align: left;
+  }
   & .panel {
     border: 1px solid var(--line);
     border-radius: 24px;
