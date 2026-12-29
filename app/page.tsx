@@ -236,14 +236,6 @@ export default async function Home() {
               cegiełkę.
             </p>
             <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
-              <a
-                href="https://revolut.me/dawajsos"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-900 text-white px-6 py-3 text-base font-medium transition-colors"
-              >
-                Wesprzyj przez Revolut
-              </a>
               <div className="w-full sm:w-auto inline-flex items-center justify-center rounded-lg border border-zinc-300 dark:border-zinc-700 px-6 py-3 text-base">
                 BLIK na telefon:&nbsp;<span className="font-semibold">606 493 220</span>
               </div>
