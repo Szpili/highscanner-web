@@ -560,7 +560,11 @@ export default function Premium({
                 <button className="cta" onClick={() => go("Formularz")}>
                   Zleć telefony · {money(fee)} →
                 </button>
-                <p>Płacisz za telefony. Wyszukiwarka cen pozostaje darmowa.</p>
+                <p>
+                  Płacisz za telefony. W dodatku dostajesz 30 dni wglądu w ceny
+                  i dostępność z innych rozmów z aptekami. Wyszukiwarka cen
+                  pozostaje darmowa.
+                </p>
               </div>
               <RouteView o={sample("Odłożone")} example />
             </div>

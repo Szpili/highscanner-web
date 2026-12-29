@@ -13,6 +13,6 @@ export const seller = () =>
   process.env.PREMIUM_SELLER?.trim() ||
   "[imię i nazwisko, adres, telefon usługodawcy]";
 // Cena końcowa dla pacjenta. Zmieniasz tylko tutaj i w backendzie, kwoty muszą się zgadzać.
-export const fee = 9.99;
+export const fee = 13.37;
 // Ten sam numer co w „Wesprzyj" na stronie głównej. Pusta zmienna = „Płatność jeszcze nieczynna".
 export const blikPhone = () => (process.env.PREMIUM_BLIK_PHONE ?? "606 493 220").trim();
