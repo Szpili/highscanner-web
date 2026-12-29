@@ -141,7 +141,7 @@ export default function Premium({
           : "",
     );
     window.scrollTo(0, 0);
-    requestAnimationFrame(() => document.querySelector("main")?.focus());
+    requestAnimationFrame(() => document.querySelector("main")?.focus({ preventScroll: true }));
   }
   return (
     <div className="premium">
