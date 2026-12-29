@@ -32,6 +32,8 @@ async function orders(req: Request) {
       typeof x.reserve !== "boolean" ||
       x.has_prescription !== true ||
       x.consent !== true ||
+      (x.recording_consent != null &&
+        typeof x.recording_consent !== "boolean") ||
       (x.max_price != null &&
         !(typeof x.max_price === "number" && x.max_price > 0)) ||
       (x.contact != null && typeof x.contact !== "string") ||
@@ -44,7 +46,7 @@ async function orders(req: Request) {
     body = JSON.stringify(
       pick(
         x,
-        "strain city grams max_price reserve contact has_prescription consent" +
+        "strain city grams max_price reserve contact has_prescription consent recording_consent" +
           (x.reserve ? " reserve_name" : ""),
       ),
     );

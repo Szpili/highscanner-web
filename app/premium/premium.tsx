@@ -382,6 +382,7 @@ export default function Premium({
                   contact: val("contact") || undefined,
                   has_prescription: f.has("rx"),
                   consent: f.has("consent"),
+                  recording_consent: f.has("recording"),
                 };
                 if (
                   !data.strain ||
@@ -509,6 +510,14 @@ export default function Premium({
                   Zgadzam się, żeby HighScanner przetwarzał dane o moim leku i
                   zadzwonił do aptek w moim imieniu, podając im nazwę leku,
                   ilość oraz imię lub hasło. Zgodę mogę wycofać w każdej chwili.
+                </span>
+              </label>
+              <label>
+                <input type="checkbox" name="recording" />
+                <span>
+                  Nieobowiązkowo: zgadzam się na nagrywanie rozmów z aptekami w
+                  mojej sprawie, żeby ulepszać bota. Słychać w nich nazwę leku
+                  oraz imię lub hasło. Nagrania usuwamy po 30 dniach.
                 </span>
               </label>
               <label>
