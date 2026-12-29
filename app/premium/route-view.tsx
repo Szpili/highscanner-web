@@ -89,9 +89,11 @@ function info(c: Stop, reserve: boolean) {
 export function RouteView({
   o,
   example = false,
+  children,
 }: {
   o: Order;
   example?: boolean;
+  children?: React.ReactNode;
 }) {
   const done = o.status === "zakonczone",
     live = !done && o.calling;
@@ -126,6 +128,7 @@ export function RouteView({
         </span>
       </div>
       <h2>{title}</h2>
+      {children}
       {!done && (
         <div className="progress" aria-hidden="true">
           {Array.from({ length: Math.min(o.max_calls, 5) }, (_, i) => (

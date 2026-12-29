@@ -35,6 +35,17 @@ async function request(
   if (!res.ok) throw res.status;
   return res.json();
 }
+function Refund({ code, cancelled }: { code: string; cancelled?: boolean }) {
+  return (
+    <p>
+      {cancelled
+        ? "Jeśli zlecenie było opłacone, zwrócimy całą kwotę."
+        : "Żadna apteka nie odebrała, więc zwrócimy całą kwotę."}{" "}
+      Napisz na <a href="mailto:kontakt@highscanner.pl">kontakt@highscanner.pl</a>{" "}
+      i podaj kod {code}.
+    </p>
+  );
+}
 export default function Premium({
   demo,
   blikPhone,
@@ -192,7 +203,9 @@ export default function Premium({
                     if (
                       !confirm(
                         order.status === "oplacone"
-                          ? "Anulować opłacone zlecenie? Zasady zwrotów nie są jeszcze ustalone."
+                          ? order.calls.length || order.calling
+                            ? "Anulować zlecenie? Zaczęliśmy już dzwonić, więc anulowanie nie daje zwrotu."
+                            : "Anulować zlecenie? Zwrócimy całą kwotę, jeśli nie zaczęliśmy dzwonić."
                           : "Anulować zlecenie?",
                       )
                     )
@@ -292,10 +305,16 @@ export default function Premium({
             ) : order.status === "anulowane" ? (
               <section className="panel">
                 <h2>Nie będzie kolejnych telefonów.</h2>
+                {!order.calls.length && <Refund code={order.pay_code} cancelled />}
                 <a href="/szukaj">Wróć do wyszukiwarki →</a>
               </section>
             ) : (
-              <RouteView o={order} />
+              <RouteView o={order}>
+                {order.status === "zakonczone" &&
+                  order.calls.every((c) => !c.answered) && (
+                    <Refund code={order.pay_code} />
+                  )}
+              </RouteView>
             )}
           </div>
         ) : token ? (
@@ -502,8 +521,10 @@ export default function Premium({
               godziny wyniku.
             </details>
             <details>
-              <summary>Czy mogę dostać zwrot?</summary>Zasady zwrotów nie są
-              jeszcze ustalone.
+              <summary>Kiedy dostanę zwrot?</summary>Całą kwotę zwracamy, gdy
+              zlecenie zostanie anulowane przed pierwszym telefonem albo gdy
+              żadna apteka nie odbierze. Jeśli apteki odbiorą, ale nie będą
+              miały leku, zwrotu nie ma, bo telefony zostały wykonane.
             </details>
           </>
         )}
