@@ -8,3 +8,5 @@ export function premiumMode() {
   return "live";
 }
 export const fee = 9.99;
+// Ten sam numer co w „Wesprzyj" na stronie głównej. Pusta zmienna = „Płatność jeszcze nieczynna".
+export const blikPhone = () => (process.env.PREMIUM_BLIK_PHONE ?? "606 493 220").trim();

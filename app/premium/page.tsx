@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
-import { premiumMode } from "./config";
+import { blikPhone, premiumMode } from "./config";
 import Premium from "./premium";
 import "./premium.css";
 
@@ -16,7 +16,7 @@ export default async function Page() {
   return (
     <Premium
       demo={mode === "demo"}
-      blikPhone={mode === "live" ? process.env.PREMIUM_BLIK_PHONE?.trim() : ""}
+      blikPhone={mode === "live" ? blikPhone() : ""}
     />
   );
 }
